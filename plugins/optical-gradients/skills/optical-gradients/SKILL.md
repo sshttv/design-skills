@@ -2,7 +2,7 @@
 name: optical-gradients
 description: "Render original, text-free 4096 × 4096 PNGs only when the current request explicitly asks for the Optical Gradients style, optical-gradients, or a direct translation of the style name. Skip generic gradients, CSS, UI and photo edits."
 metadata:
-  version: "1.3.1"
+  version: "1.4.0"
 ---
 
 # Optical Gradients
@@ -66,4 +66,12 @@ Use the bundled `scripts/map.cjs` with Node.js 22 or newer. No external packages
 4. Run `node map.cjs --check a.png b.png` with previous images first and new work last. Confirm both dimensions are 4096 for each final. Re-render if necessary. This check accepts opaque square 8-bit RGB or RGBA non-interlaced PNGs up to 6144 px. Inspect other formats manually.
 5. `review` flags similar large shapes on a 7 × 7 grid including rotations and reflections. `reviewColor` compares color by lightness bands among the supplied PNGs. Review flagged pairs visually. Ignore intentional matches on locked features.
 6. Compare silhouettes in a small contrast-normalized grayscale sheet. Check temperature, transitions and glint distribution in color. Inspect edges, grain and smoothness at 100%. If a feature repeats unintentionally, regenerate just that feature and recheck.
-7. Deliver accessible links to each original PNG. For a series include a contact sheet with numbering outside each image. Add a grayscale sheet for a stress test.
+
+## Deliver the files
+
+For one image, link the original PNG directly. For a series, deliver all three ways to access the work.
+
+1. Run `node map.cjs --deliver delivery final-01.png final-02.png final-03.png final-04.png` with a fresh output folder and the **actual selected finals** in viewing order. Pass 2–99 final PNGs. Keep drafts and other runs out. The returned JSON maps preview numbers to the inputs and ZIP entries. The ZIP contains only the original files, numbered in the same order, with their bytes unchanged.
+2. Verify the count and order, open the preview, and check that the ZIP extracts to the selected originals. Save or attach the preview, ZIP and individual PNGs using the host's file tools. Use the actual links returned for this run.
+3. Show the numbered preview inline when supported. **Always include a separate clickable text link to the preview** even when the image is embedded. Place a link to the complete 4K ZIP beside it. Then link each original PNG in order. Keep numbers outside the images. For a stress test also link a grayscale sheet.
+4. If embedding fails, keep the standalone links. If a download fails, fix that file and retain the working links. Split an oversized archive into numbered parts only if required by the host. State any remaining limitation. Never claim that a file is attached unless it is accessible.

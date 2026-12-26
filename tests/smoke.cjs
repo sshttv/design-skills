@@ -67,7 +67,36 @@ try {
   const bytes = fs.readFileSync(path.join(dir, 'final.png'));
   assert.deepEqual([...bytes.subarray(24,29)], [8,2,0,0,0]);
   assert.equal(bytes.subarray(-8,-4).toString(), 'IEND');
-  console.log('OK – drafts, history, unique layouts and colors, style controls and native 4096 × 4096 PNG from run.json');
+  assert.match(text, /--deliver/);
+  assert.match(text, /separate clickable text link to the preview/);
+  assert.throws(() => run('--deliver','one','final.png'), /2 to 99/);
+  assert.throws(() => run('--deliver','bad','proof.png','final.png'), /4096 x 4096/);
+  assert.throws(() => run('--deliver','bad','final.png','final.png'), /Repeated original/);
+  assert.ok(!fs.existsSync(path.join(dir,'bad')));
+  maps('--render', '@control/run.json#2','next.png');
+  const output = maps('--deliver','ready','next.png','final.png');
+  assert.deepEqual(output.entries.map(e=>e.file), ['next.png','final.png']);
+  const preview = fs.readFileSync(path.join(dir,output.preview));
+  assert.deepEqual([preview.readUInt32BE(16),preview.readUInt32BE(20)],[1072,576]);
+  const zip = fs.readFileSync(path.join(dir,output.archive));
+  const end = zip.length-22;
+  assert.equal(zip.readUInt32LE(end),0x06054b50);
+  assert.equal(zip.readUInt16LE(end+10),2);
+  let at = zip.readUInt32LE(end+16);
+  for(const [i,file] of ['next.png','final.png'].entries()){
+    assert.equal(zip.readUInt32LE(at),0x02014b50);
+    const size=zip.readUInt32LE(at+24), len=zip.readUInt16LE(at+28);
+    const name=zip.toString('utf8',at+46,at+46+len);
+    assert.equal(name,'Optical-Gradient-0'+(i+1)+'.png');
+    const start=zip.readUInt32LE(at+42);
+    assert.equal(zip.readUInt32LE(start),0x04034b50);
+    const data=start+30+len;
+    assert.ok(zip.subarray(data,data+size).equals(fs.readFileSync(path.join(dir,file))));
+    at+=46+len;
+  }
+  assert.equal(at,end);
+  assert.throws(() => run('--deliver','ready','final.png','next.png'), /fresh output directory/);
+  console.log('OK – drafts, history, unique layouts and colors, style controls and native 4096 × 4096 PNG, numbered preview and lossless ZIP');
 } finally {
   fs.rmSync(dir, {recursive: true, force: true});
 }

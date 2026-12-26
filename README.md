@@ -1,6 +1,6 @@
 # Design Skills
 
-[Download Optical Gradients 1.3.1](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/downloads/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
+[Download Optical Gradients 1.4.0](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/downloads/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
 
 ## Optical Gradients
 
@@ -18,9 +18,11 @@ Pick one installation method below, then start a fresh chat.
 
 Mention **Optical Gradients** or `optical-gradients` explicitly. A generic request for a background should leave the style open.
 
+For a series, you get a numbered preview with its own download link, a ZIP containing all the original 4K PNGs, and a separate link to each image. The numbers sit outside the artwork. If the preview does not appear in chat, open the preview link.
+
 ### Claude and ChatGPT
 
-[Download the skill ZIP](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/downloads/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if your workspace supports skill uploads, open **Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
+[Download the skill ZIP](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/downloads/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if your workspace supports skill uploads, open **Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
 
 ### Codex
 
@@ -52,9 +54,9 @@ For a manual ZIP installation, get the skill ZIP from the latest release and rep
 
 ## 4K samples
 
-[![Light falling diagonally across a blue field](examples/optical-gradients/arc-12.jpg)](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/examples/optical-gradients/arc-12-4k.jpg)
+[![Light falling diagonally across a blue field](examples/optical-gradients/arc-12.jpg)](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/examples/optical-gradients/arc-12-4k.jpg)
 
-[4096 × 4096 PNG without grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/examples/optical-gradients/arc-12-smooth.png) · [4096 × 4096 JPEG with grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/examples/optical-gradients/arc-12-4k.jpg)
+[4096 × 4096 PNG without grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/examples/optical-gradients/arc-12-smooth.png) · [4096 × 4096 JPEG with grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/examples/optical-gradients/arc-12-4k.jpg)
 
 The default output is a PNG with grain. [Run the example](#reproduce-this-image) for the lossless original. This page uses a JPEG for viewing.
 

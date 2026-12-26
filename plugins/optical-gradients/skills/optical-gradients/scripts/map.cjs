@@ -1,7 +1,7 @@
 const fs=require("node:fs"), z=require("node:zlib"), path=require("node:path");
 const [out,count="1",source="new",colors="auto",prior]=process.argv.slice(2);
 const n=Number(count);
-if(!["--check","--render","--proof","--explain"].includes(out)&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
+if(!["--deliver","--check","--render","--proof","--explain"].includes(out)&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
 const parse=s=>s.trim().split(/[ ,]+/).map(h=>{
  if(!/^#?[\da-f]{6}$/i.test(h))throw Error("Use RRGGBB");
  return h.replace("#","").match(/../g).map(x=>parseInt(x,16));
@@ -39,21 +39,31 @@ function distance(a,b){
  return Math.sqrt(s*3/a.length)/255;
 }
 const asHex=p=>p.map(c=>Buffer.from(c).toString("hex")).join(" ");
-function readGrid(file){
+// Keep compatibility with early Node 22 releases without zlib.crc32.
+function crc32(bytes){
+ if(z.crc32)return z.crc32(bytes);
+ let c=-1;
+ for(const v of bytes){c^=v;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0)}
+ return (~c)>>>0;
+}
+function readGrid(file,thumb,sourceBytes){
  const fail=()=>{throw Error("Need a square 8-bit RGB/RGBA opaque, non-interlaced PNG, 7 to 6144 px")};
  if(fs.statSync(file).size>160000000)fail();
- const b=fs.readFileSync(file);
+ const b=sourceBytes||fs.readFileSync(file);
  if(b.length<33||b.toString("hex",0,8)!=="89504e470d0a1a0a")fail();
  const w=b.readUInt32BE(16),h=b.readUInt32BE(20),nc=({2:3,6:4})[b[25]];
  if(w!==h||w<7||w>6144||!nc||b[24]!==8||b[28])fail();
- let parts=[];
+ if(thumb && (w!==4096||h!==4096))throw Error("Expected a 4096 x 4096 final PNG: "+path.basename(file));
+ let parts=[],ended=false;
  for(let p=8;p<=b.length-12;){
   const l=b.readUInt32BE(p),type=b.toString("ascii",p+4,p+8);
   if(p+12+l>b.length)fail();
+  if(thumb&&crc32(b.subarray(p+4,p+8+l))!==b.readUInt32BE(p+8+l))fail();
   if(type==="IDAT")parts.push(b.subarray(p+8,p+8+l));
-  if(type==="IEND")break;
+  if(type==="IEND"){ended=l===0&&p+12===b.length;break}
   p+=l+12;
  }
+ if(thumb&&!ended)fail();
  const step=w*nc+1,raw=z.inflateSync(Buffer.concat(parts),{maxOutputLength:step*h});
  if(raw.length!==step*h)fail();
  let a=Array(49).fill(0),num=a.slice(),samples=[];
@@ -65,12 +75,17 @@ function readGrid(file){
    const p=L+U-D,l=Math.abs(p-L),u=Math.abs(p-U),d=Math.abs(p-D);
    raw[k]+=f===0?0:f===1?L:f===2?U:f===3?(L+U)>>1:l<=u&&l<=d?L:u<=d?U:D;
    if(j%nc===2){
+    if(thumb){
+     const dst=3*((y>>3)*512+((j/nc)>>3));
+     thumb[dst]+=raw[k-2];thumb[dst+1]+=raw[k-1];thumb[dst+2]+=raw[k];continue;
+    }
     const slot=Math.floor(y*7/h)*7+Math.floor(Math.floor(j/nc)*7/w);
     if(y%pitch===0&&Math.floor(j/nc)%pitch===0)samples.push(lab([raw[k-2],raw[k-1],raw[k]]));
     a[slot]+=.213*raw[k-2]+.715*raw[k-1]+.072*raw[k];num[slot]++;
    }else if(j%nc===3&&raw[k]!==255)fail();
   }
  }
+ if(thumb)return;
  samples.sort((a,b)=>a[0]-b[0]);
  const tone=Buffer.from(Array.from({length:8},(_,i)=>{
   const g=samples.slice(Math.floor(i*samples.length/8),Math.floor((i+1)*samples.length/8));
@@ -78,6 +93,88 @@ function readGrid(file){
  }).flat());
  return {width:w,height:h,grid:a.map((v,i)=>v/num[i]),tone};
 }
+// Build both downloads from the same ordered set of originals.
+// The preview uses a box filter. Only its margins carry the numbers.
+function contactSheet(count) {
+ const size=512, cols=Math.ceil(Math.sqrt(count)), rows=Math.ceil(count/cols);
+ const gap=16, caption=32, width=gap+cols*(size+gap), height=gap+rows*(size+caption+gap);
+ const pixels=Buffer.alloc(width*height*3,23);
+ const digits=[
+  [14,17,17,17,17,17,14],[4,12,4,4,4,4,4],[14,17,1,2,4,8,31],[30,1,1,14,1,1,30],[2,6,10,18,31,2,2],
+  [31,16,16,30,1,17,14],[6,8,16,30,17,17,14],[31,1,2,4,4,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,2,12]
+ ];
+ function place(index,label,grid) {
+  const x=gap+(index%cols)*(size+gap), y=gap+Math.floor(index/cols)*(size+caption+gap);
+  const rgb=Buffer.alloc(size*size*3);
+  for(let i=0;i<grid.length;i++)rgb[i]=Math.round(grid[i]/64);
+  for(let j=0;j<size;j++)rgb.copy(pixels,3*((y+j)*width+x),j*size*3,(j+1)*size*3);
+  for(let d=0;d<label.length;d++)for(let row=0;row<7;row++)for(let col=0;col<5;col++){
+   if(!(digits[label[d]][row]&(16>>col))) continue;
+   for(let dy=0;dy<2;dy++){
+    const p=3*((y+size+12+row*2+dy)*width+x+14*d+2*col);
+    pixels.fill(231,p,p+6);
+   }
+  }
+ }
+ return {place,encode:()=>png(pixels,width,height)};
+}
+
+// ZIP store method keeps every original byte. Stream one PNG at a time.
+function packSeries(folder,files) {
+ if(!folder||files.length<2||files.length>99)throw Error("Pass a fresh output directory and 2 to 99 final PNGs in display order");
+ if(fs.existsSync(folder))throw Error("Choose a fresh output directory");
+ const sheet=contactSheet(files.length);
+ const preview="Optical-Gradients-Preview.png", archive="Optical-Gradients-4K.zip";
+ const entries=[],seen=new Set(),central=[];
+ const le16=v=>{const b=Buffer.alloc(2);b.writeUInt16LE(v);return b};
+ const le32=v=>{const b=Buffer.alloc(4);b.writeUInt32LE(v);return b};
+ fs.mkdirSync(folder);
+ try {
+  const zip=path.join(folder,archive);
+  const fd=fs.openSync(zip,"wx");
+  let pos=0;
+  const append=bytes=>{fs.writeFileSync(fd,bytes);pos+=bytes.length};
+  try {
+   for(const [i,file] of files.entries()){
+    if(fs.statSync(file).size>160000000)throw Error("PNG exceeds the input limit");
+    const bytes=fs.readFileSync(file);
+    const crc=crc32(bytes);
+    const key=bytes.length+"-"+crc;
+    if(seen.has(key))throw Error("Repeated original: "+path.basename(file));
+    seen.add(key);
+    const thumb=new Uint32Array(512*512*3);
+    readGrid(file,thumb,bytes);
+    const label=String(i+1).padStart(2,"0"),name=Buffer.from("Optical-Gradient-"+label+".png");
+    sheet.place(i,label,thumb);
+    if(pos+bytes.length+65536>0xffffffff)throw Error("Series too large for ZIP32. Split into smaller groups");
+    // Version 2.0, no flags, stored, fixed DOS date 1980-01-01.
+    const fields=Buffer.concat([le16(20),le16(0),le16(0),le16(0),le16(33),
+      le32(crc),le32(bytes.length),le32(bytes.length),le16(name.length),le16(0)]);
+    central.push(Buffer.concat([le32(0x02014b50),le16(20),fields,Buffer.alloc(10),le32(pos),name]));
+    append(Buffer.concat([le32(0x04034b50),fields,name]));
+    append(bytes);
+    entries.push({index:label,file,entry:name.toString(),bytes:bytes.length});
+   }
+   const offset=pos;
+   append(Buffer.concat(central));
+   append(Buffer.concat([le32(0x06054b50),le32(0),le16(files.length),le16(files.length),
+     le32(pos-offset),le32(offset),le16(0)]));
+  } finally { fs.closeSync(fd) }
+  const pngPath=path.join(folder,preview);
+  fs.writeFileSync(pngPath,sheet.encode(),{flag:"wx"});
+  if(fs.statSync(zip).size!==pos)throw Error("Incomplete ZIP");
+  return {preview:pngPath,archive:zip,entries};
+ } catch(error) {
+  for(const f of [preview,archive])fs.rmSync(path.join(folder,f),{force:true});
+  fs.rmdirSync(folder);
+  throw error;
+ }
+}
+if(out==="--deliver"){
+ console.log(JSON.stringify(packSeries(process.argv[3],process.argv.slice(4))));
+ process.exit(0);
+}
+
 if(out==="--check"){
  const files=process.argv.slice(3);
  if(!files.length)throw Error("Pass one or more PNG paths");
@@ -173,21 +270,20 @@ function check(d){
  const sig=a.map(l=>String.fromCharCode(65+Math.min(25,Math.floor(l/10)))).join("");
  return {sig,similar:+similar.toFixed(3),sym:+sym.toFixed(3)};
 }
-function png(rgb,N){
+function png(rgb,N,H=N){
  const word=x=>{let b=Buffer.alloc(4);b.writeUInt32BE(x>>>0);return b};
  function chunk(t,b){
-  let bytes=Buffer.concat([Buffer.from(t),b]),c=-1;
-  for(let v of bytes){c^=v;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0)}
-  return Buffer.concat([word(b.length),bytes,word(~c)]);
+  const bytes=Buffer.concat([Buffer.from(t),b]);
+  return Buffer.concat([word(b.length),bytes,word(crc32(bytes))]);
  }
- const lines=Buffer.alloc(N*(N*3+1));
- for(let i=0;i<N;i++){
+ const lines=Buffer.alloc(H*(N*3+1));
+ for(let i=0;i<H;i++){
   const row=i*(N*3+1),p=i*N*3;
   if(N<1024){rgb.copy(lines,row+1,p,p+N*3);continue}
   lines[row]=1;
   for(let k=0;k<N*3;k++)lines[row+1+k]=rgb[p+k]-(k<3?0:rgb[p+k-3]);
  }
- return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",Buffer.concat([word(N),word(N),Buffer.from([8,2,0,0,0])])),chunk("sRGB",Buffer.from([0])),chunk("IDAT",z.deflateSync(lines)),chunk("IEND",Buffer.alloc(0))]);
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",Buffer.concat([word(N),word(H),Buffer.from([8,2,0,0,0])])),chunk("sRGB",Buffer.from([0])),chunk("IDAT",z.deflateSync(lines)),chunk("IEND",Buffer.alloc(0))]);
 }
 // History contains comparison keys only. Reuse requires an explicit run reference.
 const json=f=>JSON.parse(fs.readFileSync(f,"utf8"));
