@@ -1,2 +1,59 @@
-# design-skills
-Design skills for creative work with AI. Install individual skills in Codex and Claude Code, or download a ZIP.
+# Design Skills
+
+[English](README.en.md) · [Скачать Optical Gradients 1.2.0](https://github.com/sshttv/design-skills/releases/download/optical-gradients-v1.2.0/optical-gradients.zip) · [Все выпуски](https://github.com/sshttv/design-skills/releases)
+
+## Optical Gradients
+
+Скилл для создания квадратных фонов без текста. Для каждой работы он заново строит композицию, распределяет свет и тень и подбирает палитру. Направленное размытие, переменный фокус и мелкое зерно связывают серию.
+
+![Пример серии из 12 оптических градиентов с разной геометрией и палитрами](examples/optical-gradients.jpg)
+
+*Двенадцать готовых работ. Названия и образцы цветов добавлены на лист сравнения. В отдельных PNG их нет.*
+
+## Как попробовать
+
+Выбери один способ установки. В новом чате напиши, например
+
+> Сделай четыре оптических градиента. Два в теплой гамме, два в холодной. У каждого свой рисунок и палитра.
+
+Для запуска назови стиль явно – «оптический градиент», Optical Gradients или `optical-gradients`. По запросу «сделай фон» стиль не выбирается автоматически.
+
+### Claude и ChatGPT
+
+Скачай [ZIP со скиллом](https://github.com/sshttv/design-skills/releases/download/optical-gradients-v1.2.0/optical-gradients.zip). В Claude открой **Plugins → Add → Upload plugin** или **Customize → Skills → Upload a skill**. В ChatGPT, если доступна загрузка, открой **Plugins → Skills → Add → Upload from your computer**. Выбери скачанный ZIP и проверь, что скилл включен. В архиве исходного кода всего репозитория другая структура.
+
+### Codex
+
+```sh
+codex plugin marketplace add sshttv/design-skills
+codex plugin add optical-gradients@sshttv-design
+```
+
+### Claude Code
+
+```sh
+claude plugin marketplace add sshttv/design-skills
+claude plugin install optical-gradients@sshttv-design
+```
+
+После установки открой новую сессию. Первую команду для своего приложения достаточно выполнить один раз. Доступ к личным аккаунтам автора не нужен.
+
+## Как управлять результатом
+
+| Задача | Пример продолжения в том же чате |
+| --- | --- |
+| Геометрия | Сделай шесть оптических градиентов без цвета. Меняй масштаб и расположение крупных пятен. |
+| Палитра | Возьми рисунок 03. Покажи четыре оптических градиента в разных палитрах на этой геометрии. |
+| Обработка | Для оптического градиента 02 сохрани рисунок и цвета. Сравни три варианта размытия и зерна. |
+
+**Для финального PNG** нужен доступный ассистенту генератор изображений с поддержкой референсов. Без него результатом будут черновые карты и промпты. Сам скрипт создает карты размером 400 × 400 и проверяет сходство PNG. В нем нет сетевых запросов. Сохраненные рядом файлы истории помогают замечать повторы. Сам ассистент и выбранный рендер работают по правилам своих сервисов.
+
+## Проверка без генерации финала
+
+В корне скачанного репозитория можно проверить скрипт с помощью Node.js 22 или новее. Сторонние пакеты не нужны.
+
+```sh
+node tests/smoke.cjs
+```
+
+[Инструкция скилла](plugins/optical-gradients/skills/optical-gradients/SKILL.md) · [Генератор карт](plugins/optical-gradients/skills/optical-gradients/scripts/map.cjs)

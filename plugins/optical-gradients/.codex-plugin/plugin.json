@@ -1,0 +1,22 @@
+{
+  "name": "optical-gradients",
+  "version": "1.2.0",
+  "description": "Create original square gradients with directional blur, fine grain and generative color palettes.",
+  "author": {
+    "name": "sshttv"
+  },
+  "homepage": "https://github.com/sshttv/design-skills",
+  "repository": "https://github.com/sshttv/design-skills",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Optical Gradients",
+    "shortDescription": "Square optical gradients with a fresh layout and palette for every image.",
+    "longDescription": "Design original square backgrounds. Explore composition, color and focus separately, generate local draft maps, then render and review the selected images.",
+    "developerName": "sshttv",
+    "category": "Design",
+    "defaultPrompt": [
+      "Create four optical gradients in different palettes.",
+      "Сделай два оптических градиента в теплых тонах."
+    ]
+  }
+}

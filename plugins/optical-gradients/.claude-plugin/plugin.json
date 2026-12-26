@@ -1,0 +1,10 @@
+{
+  "name": "optical-gradients",
+  "version": "1.2.0",
+  "description": "Create original square gradients with directional blur, fine grain and generative color palettes.",
+  "author": {
+    "name": "sshttv"
+  },
+  "homepage": "https://github.com/sshttv/design-skills",
+  "repository": "https://github.com/sshttv/design-skills"
+}

@@ -1,0 +1,298 @@
+const fs=require("node:fs"), z=require("node:zlib"), path=require("node:path");
+const [out,count="1",source="new",colors="auto",prior]=process.argv.slice(2);
+const n=Number(count);
+if(out!=="--check"&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
+const parse=s=>s.trim().split(/[ ,]+/).map(h=>{
+ if(!/^#?[\da-f]{6}$/i.test(h))throw Error("Use RRGGBB");
+ return h.replace("#","").match(/../g).map(x=>parseInt(x,16));
+});
+const old=("FFEEDDEGFFEEHKMHGJMPRLIIKMNOGFFHKLLEEFFGJLDFGGFFG KKLJIGDLJHGEDCMGEDCDCOLGEDEEQQOLHEDONMJHFDKJHHFED GFIONHFFGINLJMIHHMLOOJIIKKKKFGGEEFHGIGDCDEIIECCCD CHOKKKLDHKLLLMJLOQMJKRRQNJIIRPMJIHGLLJGFFFIIGFEED GJNNKHGFHLQLHGFGHKIGFFGFGGFFFFFFFFFEEFFFFGDEEEFGI GGILMKJEFHLONLDEFJORQDDEHLQTDDDFJNODEGILMLGIJJKJI HQOGDFIIQLEEHHINHDFGFHJECDFFHGDCGHGGFCFLJHFDDKOIH CEHJIHGEJKHGFGJOHDDDINMECDFJOIFGGIMONOOJIINLJIGFF FHILMNPEHKORSRDFFGIJJDDFDEEEHFGFDDDNJHIFDDFFEHIED NJECCCDNKECCDENLFCDDFNOHDEGJNOLHJKKPROOPNLSUTTRPM DGJKKJHDFMOOONDEJKIKNKKIPHDDRMPOMFCPKTOKIEKKPTJHF KJJQSSMRPOPSULOMLPTSJHHJNQOIEDHLKJHDCCINMIFFGHMIE HHNRHEFIHLSHEFOPNQIEEOQMMKFDMNKNLFFGJLLMIFEHJIHFD EDDFHHGFFDDFHGGGHJLOKGHKPTUNHHFDEJIILONKLLMRTOMMN HMLDCEIGMFDFOMHIDFOPKHMJMOOIGSOIJNKFONHHKMFJJHHHL KMIHHHHNPOLJIHQSRNNNMNSTPLIHGPTSNHGJJMTQJFGGGMSNG FGLMOKHGILMOKFIIGGIGELLHFGEDMSJFHDEHSOGGDFDMRIGEF GNTRLFEDLVQOKGDNRPPROFNOLNSRJNKLMMLHLGQTPNFIFLSQO UPHGGGHOGDEFFGDCFFEDECEJIDDEHHGJGEFOJJJIGGNMSRNIG DEEEEHMFGGFEFJJHHIGEIMNNOKFHKJJJHFGEDEKMILEFKQMMN LNKFKQLLOMENULJOMDLUJEIIDHOKCDFDFJKEFGDGMPHIJHKOK MOMGFGHNPOMMFGMNPSOGFOQRSOJGNQOOLKIMOPNKJIHLNMLMM EDEFFDDGHHGDDELOKEEKKLOHEINMKIFJRNIKGHNNJGFFJIHGF DGKOPNMIMSQKHGMQUQJFERSRPOMJNONKGOMHJIEDEJGGGFFFE IMLFFHHJNNHFHHMNPKGJHPOOKJJHUSOLLMHROMLMOKJIHKOOM EILNPNIIMOOOMJGMMLLKJGKPOMKJKPSOMLIIIJLMLKEFGGGGI MOPQQQPPSQIGFEJKKHFFEDDDEHMLDDEGHMOEFGHHJMFFGHHIK HHEDDIRHIECCEOKMLDCCKNONIDCGNNMIEDEMIEFHLJFFGIJJJ FFEDDFFFHKMJJIFGKPMIHGHIKLJGGHILRHDGGIMSFCGGHLODD FFFGGHHHGGHHHHKIHLLIHQMILKIHTRMJLMJLQRJHJLIJMLIFH GGGEDELGIIHFINJGOPMNNOGHTPMKJLGKPLIGKLHJKIGIIIHHH LPKGGGFJMHEEHIOPMHFGMOPPNJIKILMMMLLGHHIHIIFGHHHHH DFHGHJKGDIINRSLDFLKOOTHGJGHFONKFDDDJLFCCCCHEDCDED GIRRPHDFHSUPJEFGRVQLFFFOURMGFDFPOKHOSNLJIGKTPJIEE").split(" ");
+const norm=a=>{const mean=a.reduce((u,v)=>u+v,0)/a.length,b=a.map(v=>v-mean),s=Math.hypot(...b)||1;return b.map(v=>v/s)};
+function views(a){
+ const v=[];
+ for(let i=0;i<4;i++){
+  v.push(a,a.map((_,p)=>a[p+6-2*(p%7)]));
+  a=a.map((_,p)=>a[(p%7)*7+6-Math.floor(p/7)]);
+ }
+ return v;
+}
+const corr=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+function lab(rgb){
+ const [r,g,b]=rgb.map(x=>x<11?x/3294.6:((x/255+.055)/1.055)**2.4);
+ const l=Math.cbrt(.41222147*r+.53633254*g+.05144599*b),m=Math.cbrt(.2119035*r+.68069955*g+.10739696*b),s=Math.cbrt(.08830246*r+.28171884*g+.6299787*b);
+ return [.21045426*l+.79361779*m-.00407205*s,1.9779985*l-2.4285922*m+.4505937*s,.025904*l+.7827718*m-.8086758*s];
+}
+function rgb(L,C,H){
+ if(L<.00001)return [0,0,0];
+ if(L>.99999)return [255,255,255];
+ const t=H*Math.PI/180;
+ for(;;C*=.93){
+  const a=C*Math.cos(t),b=C*Math.sin(t),l=(L+.39633778*a+.21580376*b)**3,m=(L-.10556135*a-.06385417*b)**3,s=(L-.08948418*a-1.29148555*b)**3;
+  const u=[4.07674166*l-3.30771159*m+.23096993*s,-1.268438*l+2.6097574*m-.3413194*s,-.0041961*l-.70341861*m+1.7076147*s];
+  if(u.every(x=>x>=0&&x<=1))return u.map(x=>Math.round(255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055)));
+ }
+}
+const pack=col=>Buffer.from([0,3,4,6,7,9].flatMap(i=>lab(col[i]).map((x,j)=>Math.round(j?128+255*x:255*x))));
+function distance(a,b){
+ let s=0;
+ for(let i=0;i<a.length;i++)s+=((a[i]-b[i])*(i%3?1:.47))**2;
+ return Math.sqrt(s*3/a.length)/255;
+}
+const asHex=p=>p.map(c=>Buffer.from(c).toString("hex")).join(" ");
+function readGrid(file){
+ const fail=()=>{throw Error("Need a square 8-bit RGB/RGBA opaque, non-interlaced PNG, 7 to 6144 px")};
+ if(fs.statSync(file).size>160000000)fail();
+ const b=fs.readFileSync(file);
+ if(b.length<33||b.toString("hex",0,8)!=="89504e470d0a1a0a")fail();
+ const w=b.readUInt32BE(16),h=b.readUInt32BE(20),nc=({2:3,6:4})[b[25]];
+ if(w!==h||w<7||w>6144||!nc||b[24]!==8||b[28])fail();
+ let parts=[];
+ for(let p=8;p<=b.length-12;){
+  const l=b.readUInt32BE(p),type=b.toString("ascii",p+4,p+8);
+  if(p+12+l>b.length)fail();
+  if(type==="IDAT")parts.push(b.subarray(p+8,p+8+l));
+  if(type==="IEND")break;
+  p+=l+12;
+ }
+ const step=w*nc+1,raw=z.inflateSync(Buffer.concat(parts),{maxOutputLength:step*h});
+ if(raw.length!==step*h)fail();
+ let a=Array(49).fill(0),num=a.slice(),samples=[];
+ const pitch=Math.max(1,Math.floor(w/90));
+ for(let y=0;y<h;y++){
+  const f=raw[y*step];if(f>4)fail();
+  for(let j=0;j<step-1;j++){
+   const k=y*step+1+j,L=j<nc?0:raw[k-nc],U=y?raw[k-step]:0,D=y&&j>=nc?raw[k-step-nc]:0;
+   const p=L+U-D,l=Math.abs(p-L),u=Math.abs(p-U),d=Math.abs(p-D);
+   raw[k]+=f===0?0:f===1?L:f===2?U:f===3?(L+U)>>1:l<=u&&l<=d?L:u<=d?U:D;
+   if(j%nc===2){
+    const slot=Math.floor(y*7/h)*7+Math.floor(Math.floor(j/nc)*7/w);
+    if(y%pitch===0&&Math.floor(j/nc)%pitch===0)samples.push(lab([raw[k-2],raw[k-1],raw[k]]));
+    a[slot]+=.213*raw[k-2]+.715*raw[k-1]+.072*raw[k];num[slot]++;
+   }else if(j%nc===3&&raw[k]!==255)fail();
+  }
+ }
+ samples.sort((a,b)=>a[0]-b[0]);
+ const tone=Buffer.from(Array.from({length:8},(_,i)=>{
+  const g=samples.slice(Math.floor(i*samples.length/8),Math.floor((i+1)*samples.length/8));
+  return [0,1,2].map(j=>Math.round((j?128:0)+255*g.reduce((t,c)=>t+c[j],0)/g.length));
+ }).flat());
+ return {grid:a.map((v,i)=>v/num[i]),tone};
+}
+if(out==="--check"){
+ const files=process.argv.slice(3);
+ if(!files.length)throw Error("Pass one or more PNG paths");
+ const entries=old.map(s=>views(norm([...s].map(c=>c.charCodeAt(0)))));
+ const seen=[];
+ for(let f of files){
+  const {grid,tone}=readGrid(f),v=norm(grid);let score=-1,nearest=0;
+  entries.forEach((group,i)=>{for(let y of group){const c=Math.abs(corr(v,y));if(c>score){score=c;nearest=i+1}}});
+  const delta=seen.map(c=>distance(c,tone)),min=Math.min(...delta);
+  const closest=nearest<=old.length?"study-"+nearest:path.basename(files[nearest-old.length-1]);
+  console.log(JSON.stringify({file:path.basename(f),closest,nearest,score:+score.toFixed(3),review:score>.74,closestColor:seen.length?path.basename(files[delta.indexOf(min)]):null,toneGap:+min.toFixed(3),reviewColor:min<.035}));
+  seen.push(tone);
+  entries.push(views(v));
+ }
+ process.exit(0);
+}
+const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>(x=clamp(x),x*x*(3-2*x));
+function random(id){
+ let s=2166136261;
+ for(const c of id)s=Math.imul(s^c.charCodeAt(0),16777619);
+ function r(a=0,b=1){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return a+(b-a)*((t^t>>>14)>>>0)/4294967296}
+ return r;
+}
+function design(id){
+ const r=random(id);
+ const sign=()=>r()<.5?-1:1,one=a=>a[Math.floor(r(0,a.length))];
+ const layers=[],fields=[];
+ function put(x,y,t,l,w,c,opacity,soft){
+  layers.push([x,y,Math.cos(t),Math.sin(t),l,w,c,opacity,soft,r(-.72,.72),r(-.24,.24),r(.4,1.4),r(.45,1.6)]);
+ }
+ const angle=r(0,6.283),density=r(0,1),m=one([3,3,4,4,5]);
+ put(r(.1,.9),r(.1,.9),angle,1.1,.67,1,.98,.62);
+ put(r(),r(),angle+r(-1,1),.91,.48,one([2,3]),.9,.6);
+ for(let j=0;j<m;j++){
+  const parent=j?one(fields):null,t=j?parent.t+sign()*r(.34,1.91):angle;
+  const offset=parent?r(-.76,.82)*parent.l:0,side=sign()*r(.08,.43);
+  const x=parent?.x??r(.03,.96),y=parent?.y??r(.04,.98);
+  const at=(v,dx)=>Math.min(1.04,Math.max(-.04,v+dx));
+  const a=parent?at(x,parent.u*offset-parent.v*side):x,b=parent?at(y,parent.v*offset+parent.u*side):y;
+  const l=j?r(.32,.95):r(.6,1.14),w=j?r(.115,.34):r(.19,.39),u=Math.cos(t),v=Math.sin(t);
+  const hot=!j||(j>=2&&r()<.42),hue=hot?7:one([3,4,5]);
+  fields.push({x:a,y:b,t,l,w,u,v,hot});
+  const local=(p,q,turn,len,width,color,opacity,soft)=>put(a+u*p-v*q,b+v*p+u*q,t+turn,len,width,color,opacity,soft);
+  local(0,0,0,l,w,hot?6:one([1,2,3]),.96,.42);
+  local(r(-.11,.15),r(-.4,.4)*w,r(-.18,.18),l*r(.53,.93),w*r(.42,.9),hue,r(.74,.99),.47);
+  if(hot)local(r(-.3,.28)*l,r(-.23,.23)*w,r(-.19,.19),r(.21,.6)*l,w*r(.17,.46),8,.91,.52);
+  const side2=sign(),k=Math.floor(r(0,2.3+density*5));
+  for(let i=0;i<k;i++){
+   const p=r(-.57,.5)*l,q=r(-.72,.72)*w;
+   local(p,q,r(-.32,.32)+q*.55,r(.15,.61)*l,r(.016,.069),hot?one([2,6,7,8,9]):one([0,1,4,5]),r(.39,.78),r(.34,.7));
+  }
+  if(hot)local(r(-.27,.35)*l,r(-.28,.28)*w,r(-.2,.2),r(.115,.37),r(.025,.06),9,r(.63,.89),.52);
+  if(r()<.73||j===1)local(r(-.42,.41)*l,side2*r(.4,1.28)*w,sign()*r(.06,.85),r(.28,.83),r(.09,.25),0,r(.69,1),r(.2,.55));
+ }
+ return {layers,fields};
+}
+function raster(d,N,col){
+ const rgb=Buffer.alloc(N*N*3);
+ for(let i=0;i<N*N;i++){
+  const x=(i%N+.5)/N,y=(Math.floor(i/N)+.5)/N;
+  let [R,G,B]=col[0];
+  for(const [a,b,u,v,l,w,c,opacity,h,taper,bend,left,right] of d.layers){
+   const p=((x-a)*u+(y-b)*v)/l;
+   const maxEdge=h*Math.max(left,right)+.025/w;
+   if(Math.abs(p)>1+maxEdge)continue;
+   const q=(-(x-a)*v+(y-b)*u)/w-bend*p*p;
+   const delta=1-Math.hypot(p,q/Math.max(.18,1+p*taper));
+   const edge=h*(left+(right-left)*ease(.5+q))+.025/w;
+   if(delta<=-edge)continue;
+   const f=opacity*ease(.5+.5*delta/edge)*ease((1.38-Math.abs(p))/.62),color=col[c];
+   R+=(color[0]-R)*f;G+=(color[1]-G)*f;B+=(color[2]-B)*f;
+  }
+  rgb[i*3]=R+.5;rgb[i*3+1]=G+.5;rgb[i*3+2]=B+.5;
+ }
+ return rgb;
+}
+function check(d){
+ const buf=raster(d,28,base),a=Array(49).fill(0);
+ let peak=0,dark=0,light=0;
+ for(let i=0;i<784;i++){
+  let j=i*3,l=.213*buf[j]+.715*buf[j+1]+.072*buf[j+2];
+  a[Math.floor(i/112)*7+Math.floor(i%28/4)]+=l/16;
+  if(l>174)peak++;
+  if(l<63)dark++;if(l>123)light++;
+ }
+ if(peak<22||peak>205||dark<72||dark>465||light<105||light>475)return;
+ const x=norm(a),vs=views(x);
+ const sym=Math.max(...vs.slice(1).map(y=>corr(x,y)));
+ if(sym>.77)return;
+ let similar=0;
+ for(const y of bank)similar=Math.max(similar,Math.abs(corr(x,y)));
+ if(similar>.79)return;
+ const sig=a.map(l=>String.fromCharCode(65+Math.min(25,Math.floor(l/10)))).join("");
+ return {sig,similar:+similar.toFixed(3),sym:+sym.toFixed(3)};
+}
+function png(rgb,N){
+ const word=x=>{let b=Buffer.alloc(4);b.writeUInt32BE(x>>>0);return b};
+ function chunk(t,b){
+  let bytes=Buffer.concat([Buffer.from(t),b]),c=-1;
+  for(let v of bytes){c^=v;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0)}
+  return Buffer.concat([word(b.length),bytes,word(~c)]);
+ }
+ const lines=Buffer.alloc(N*(N*3+1));
+ for(let i=0;i<N;i++)rgb.copy(lines,i*(N*3+1)+1,i*N*3,(i+1)*N*3);
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",Buffer.concat([word(N),word(N),Buffer.from([8,2,0,0,0])])),chunk("IDAT",z.deflateSync(lines)),chunk("IEND",Buffer.alloc(0))]);
+}
+// History contains comparison keys only. Reuse requires an explicit run reference.
+if(fs.existsSync(out))throw Error("Choose a fresh output directory");
+const json=f=>JSON.parse(fs.readFileSync(f,"utf8"));
+function ref(s){
+ if(!s.startsWith("@"))return;
+ const m=s.match(/^@(.+)#([1-9][0-9]*)$/);
+ if(!m)throw Error("Use @path/run.json#N");
+ const data=json(m[1]),row=data.picked?.[Number(m[2])-1];
+ if(!row||typeof row.id!=="string"||!/^.{1,200}\/\d+$/.test(row.id))throw Error("Missing geometry");
+ if(!row.palette&&typeof data.colors==="string"&&data.colors.trim().split(/[ ,]+/).length===10)row.palette=data.colors;
+ return row;
+}
+const fixed=ref(source),from=ref(colors),mode=colors.match(/^(auto|same)(?:\/(\d{1,3})(?:\/(\d{1,3}))?)?$/);
+const manual=mode?null:parse(from?from.palette||"":colors);
+if(manual&&manual.length!==10)throw Error("Use ten HEX values in role order");
+const levels=fixed?.palette?parse(fixed.palette).map(c=>lab(c)[0]):null;
+if(levels&&levels.length!==10)throw Error("Missing tone data");
+const fresh=source==="new"||!!fixed;
+const seed=fresh?require("node:crypto").randomBytes(12).toString("hex"):source;
+if(!seed||seed.length>160||/[\n\r]/.test(seed))throw Error("Invalid seed");
+const parent=path.dirname(path.resolve(out)),hist=[];
+function include(rows){
+ if(!Array.isArray(rows)||rows.some(x=>!x||!/^([A-Z]){49}$/.test(x.sig)||x.tone&&!/^[A-Za-z0-9+/]{24}$/.test(x.tone)))throw Error("Invalid history");
+ for(const t of rows)hist.push({sig:t.sig,tone:t.tone});
+}
+if(prior)include(json(prior));
+if(fresh&&fs.existsSync(parent)){
+ for(const f of fs.readdirSync(parent,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+  if(!f.isDirectory())continue;
+  const file=path.join(parent,f.name,"optical-signatures.json");
+  if(fs.existsSync(file)&&fs.lstatSync(file).isFile())include(json(file));
+ }
+}
+const past=[...new Map(hist.map(x=>[x.sig+(x.tone||""),x])).values()];
+const bank=[],used=new Set();
+function add(s){
+ if(used.has(s))return;
+ used.add(s); bank.push(...views(norm([...s].map(c=>c.charCodeAt(0)))));
+}
+old.concat(past.map(h=>h.sig)).forEach(add);
+const base=[25,58,78,79,144,127,118,171,206,237].map(v=>[v,v,v]);
+const banned=("SHd5c3B4nWx+jmuAsm6Gz3uO VpCBhp2RpZ6Tl52Us5mV3IWU Q4ZxcY9bh5BkgJZxjJl3zoyN W35tlHhwsHpvonZ2wnZ6432E ZY+LjpSXsY6fnJCdwIig5n+U UXWBeXKFlnCQj3SRpXKU2nuW RIx5ZpyCg5+DhJ+IlpyLyouS VXx5fnx4pHt9pH6Br4CD3IGJ QX9sdHtYi3tagnxemXxe0Xx9 V3p5iXZ8o3Z8komMo5GR04eS UYZwdI5wlJJ4i5Z9oZd90o6H PH12YnlwjnB0e3F7lW9/vXCQ On5udnZmqWtvpXSAwH+O7YCW hZ+Or6GYxpiQtp+dxpGc7ISO P3d8gWiEqGaEpWSRwGuZ5X6Y T4d7hYqFsX94pY6NvIyR6YKM S3h0jG5uuWhzqmiA0GmG83uP SoaAhIeQsHyNmo2ZtY+g64CV Q415fKiFmZuJlKeOqqWU54WT Ynl5onR9wHR+tnaLznqT8YOL R355fJSJnYyFk5yVppub4oST PYBwdH5cmntdmYByuYF77YGR VH2GkHaXrnKZq3udxX6h7X6Y SXp3iXF1sW95oImDuJaP64SP PXtueHdasGtllWl+vGmX8nqe SZV9oKaYxZaVraKWyJSW9YCN OoRkeo5HuIxbiZxUrbB46IaP").split(" ").concat(past.map(x=>x.tone).filter(Boolean)).map(x=>Buffer.from(x,"base64"));
+const series=[];
+function scheme(r){
+ const sign=r()<.5?1:-1;
+ const h=mode[2]?+mode[2]+r(-9,9):r(0,360);
+ const nearby=r()<.48,sep=sign*r(24,82);
+ const light=mode[3]?+mode[3]+r(-8,8):nearby?h+sep:r()<.80?r(35,110):h+sign*r(63,158);
+ const turn=((light-h)%360+540)%360-180;
+ const d=Math.abs(turn)<20&&!mode[3]?sign*r(22,58):turn;
+ const dark=h-sign*r(8,41),refl=h+sign*r(10,48),warm=h+d;
+ const k=r(),L=.19+.36*k**2.6,M=L+r(.34,.49)*(1-L),H=Math.max(r(.85,.95),M+.17);
+ const contrast=Math.abs(d)>95,depth=r(.048,.153),cool=r()<.46;
+ const C=depth*(contrast&&!cool ? .58 : 1),T=r(.075,.148)*(contrast&&cool ? .58 : 1);
+ const hi=warm+r(-15,15),S=H-r(.057,.107);
+ return [
+  rgb(L,r(.028,.066),dark),
+  rgb(L+.33*(M-L),C*.62,h-sign*r(4,26)),
+  rgb(L+.57*(M-L),C*.74,h+r(-19,20)),
+  rgb(M,C,h),
+  rgb(M+.39*(H-M),C*r(.78,1.13),refl),
+  rgb(M+.51*(H-M),r(.043,.109),h-sign*r(10,42)),
+  rgb(M+.14*(H-M),(C+T)*r(.30,.53)*(contrast ? .58 : 1),h+d*r(.39,.73)),
+  rgb(M+.59*(S-M),T,warm+r(-13,10)),
+  rgb(S,T*r(.68,.96),warm),
+  rgb(H,Math.min(r(.032,.079),T*.78),hi)
+ ];
+}
+function palette(id){
+ if(manual)return manual;
+ if(series.length&&mode[1]==="same")return series[0].p;
+ const r=random("tone/"+id);
+ let best;
+ for(let j=0;j<192;j++){
+  let p=scheme(r);
+  if(levels)p=p.map((c,i)=>{
+   const [,a,b]=lab(c);
+   return rgb(levels[i],Math.hypot(a,b),Math.atan2(b,a)*180/Math.PI);
+  });
+  const key=pack(p);
+  let far=.16,apart=.19;
+  for(const b of banned)far=Math.min(far,distance(key,b));
+  for(const t of series)apart=Math.min(apart,distance(key,t.key));
+  if(far<.032||apart<(mode[2] ? .039 : .051))continue;
+  const score=Math.min(.060,far)*.3+Math.min(.091,apart)+r(0,.034);
+  if(!best||score>best.score)best={p,key,score};
+  if(j>=21&&best)break;
+ }
+ if(!best)throw Error("Too few distinct colors. Widen the hue range");
+ series.push(best);return best.p;
+}
+const picked=[];
+for(let i=0;i<8000&&picked.length<n;i++){
+ const id=fixed?fixed.id:seed+"/"+i,d=design(id);
+ const test=fixed?{sig:fixed.sig}:check(d);
+ if(!test)continue;
+ if(!/^[A-Z]{49}$/.test(test.sig))throw Error("Missing shape signature");
+ const axis=Math.round(d.fields[0].t*180/Math.PI)%180;
+ if(!fixed&&i<600&&picked.length<5&&picked.some(h=>Math.abs(axis-h.axis)<19||Math.abs(axis-h.axis)>161))continue;
+ const p=palette(seed+"/"+picked.length);
+ const row={id,axis,...test,palette:asHex(p),tone:pack(p).toString("base64")};
+ picked.push(row);add(row.sig);
+}
+if(picked.length!==n)throw Error("Use a smaller batch or new seed");
+fs.mkdirSync(parent,{recursive:true});fs.mkdirSync(out);
+const write=(name,x)=>fs.writeFileSync(path.join(out,name),Buffer.isBuffer(x)?x:JSON.stringify(x),{flag:"wx"});
+picked.forEach((p,i)=>write("map-"+(i+1)+".png",png(raster(design(p.id),400,parse(p.palette)),400)));
+const keys=picked.map(({sig,tone})=>({sig,tone}));
+write("run.json",{seed,picked});
+write("history.json",past.concat(keys));
+write("optical-signatures.json",keys);
+console.log(JSON.stringify({seed,history:past.length,picked}));

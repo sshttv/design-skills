@@ -1,0 +1,20 @@
+{
+  "name": "sshttv-design",
+  "interface": {
+    "displayName": "Design Skills by sshttv"
+  },
+  "plugins": [
+    {
+      "name": "optical-gradients",
+      "source": {
+        "source": "local",
+        "path": "./plugins/optical-gradients"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Design"
+    }
+  ]
+}

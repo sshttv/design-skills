@@ -1,0 +1,16 @@
+{
+  "name": "sshttv-design",
+  "owner": {
+    "name": "sshttv"
+  },
+  "metadata": {
+    "description": "Design skills for creative work with AI."
+  },
+  "plugins": [
+    {
+      "name": "optical-gradients",
+      "description": "Create original square gradients with directional blur, fine grain and generative color palettes.",
+      "source": "./plugins/optical-gradients"
+    }
+  ]
+}
