@@ -1,6 +1,6 @@
 # Design Skills
 
-[English](README.en.md) · [Скачать Optical Gradients 1.2.0](https://github.com/sshttv/design-skills/releases/download/optical-gradients-v1.2.0/optical-gradients.zip) · [Все выпуски](https://github.com/sshttv/design-skills/releases)
+[English](README.en.md) · [Скачать Optical Gradients 1.2.0](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.2.0/downloads/optical-gradients.zip) · [Все выпуски](https://github.com/sshttv/design-skills/releases)
 
 ## Optical Gradients
 
@@ -20,7 +20,7 @@
 
 ### Claude и ChatGPT
 
-Скачай [ZIP со скиллом](https://github.com/sshttv/design-skills/releases/download/optical-gradients-v1.2.0/optical-gradients.zip). В Claude открой **Plugins → Add → Upload plugin** или **Customize → Skills → Upload a skill**. В ChatGPT, если доступна загрузка, открой **Plugins → Skills → Add → Upload from your computer**. Выбери скачанный ZIP и проверь, что скилл включен. В архиве исходного кода всего репозитория другая структура.
+Скачай [ZIP со скиллом](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.2.0/downloads/optical-gradients.zip). В Claude открой **Plugins → Add → Upload plugin** или **Customize → Skills → Upload a skill**. В ChatGPT, если доступна загрузка, открой **Plugins → Skills → Add → Upload from your computer**. Выбери скачанный ZIP и проверь, что скилл включен. В архиве исходного кода всего репозитория другая структура.
 
 ### Codex
 

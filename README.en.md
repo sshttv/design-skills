@@ -1,6 +1,6 @@
 # Design Skills
 
-[Русский](README.md) · [Download Optical Gradients 1.2.0](https://github.com/sshttv/design-skills/releases/download/optical-gradients-v1.2.0/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
+[Русский](README.md) · [Download Optical Gradients 1.2.0](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.2.0/downloads/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
 
 ## Optical Gradients
 
@@ -20,7 +20,7 @@ Mention **Optical Gradients** or `optical-gradients` explicitly. A generic reque
 
 ### Claude and ChatGPT
 
-[Download the skill ZIP](https://github.com/sshttv/design-skills/releases/download/optical-gradients-v1.2.0/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if uploads are enabled, use **Plugins → Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
+[Download the skill ZIP](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.2.0/downloads/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if uploads are enabled, use **Plugins → Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
 
 ### Codex
 
