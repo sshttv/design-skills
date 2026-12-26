@@ -17,6 +17,8 @@ try {
   const text = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8');
   assert.match(text, /^name: optical-gradients$/m);
   assert.match(text, /scripts\/map\.cjs/);
+  assert.match(text, /version: "\d+\.\d+\.\d+"/);
+  assert.doesNotMatch(text, /\p{Script=Cyrillic}/u, 'Public skill instructions must be in English');
   const a = maps('control', '2', 'optical-check-12');
   assert.deepEqual(a.picked.map(x => x.id), ['optical-check-12/2', 'optical-check-12/4']);
   assert.equal(a.picked[0].palette, '291c0a 533019 71412e ab6150 d3869c e19a75 b36e84 ca8ebf e5b3dd fed5f2');

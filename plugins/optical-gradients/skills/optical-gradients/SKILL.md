@@ -1,68 +1,69 @@
 ---
 name: optical-gradients
-description: "Generate text-free 4096 × 4096 optical gradients with original geometry and color. Use only for an explicit request for Optical Gradients, optical-gradients or «оптический градиент». Skip generic gradients, CSS, UI and photo edits."
+description: "Render original, text-free 4096 × 4096 PNGs only when the current request explicitly asks for the Optical Gradients style, optical-gradients, or a direct translation of the style name. Skip generic gradients, CSS, UI and photo edits."
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
 ---
 
 # Optical Gradients
 
-## Когда применять
+## When to use this skill
 
-Применяй только если пользователь в текущем запросе явно выбрал стиль «оптический градиент», Optical Gradients или указал скилл optical-gradients. Учитывай единственное и множественное число, падежи и любой регистр. Пример вызова – «Сделай четыре оптических градиента».
+Use this skill only if the user explicitly chooses the optical gradient style in the current message or invokes `optical-gradients`. Accept the style name in the user's language, including Russian, in any case, number or grammatical form. “Make four optical gradients” is an explicit request. Reply in the user's language.
 
-Само упоминание в цитате, отрицании, сравнении стилей или при настройке скилла не означает выбор. Не подставляй этот стиль по контексту предыдущих сообщений, визуальному сходству или словам «градиент», «еще», «в нашем стиле», «лучи», «размытие». Названия исследований и стресс-тестов сами по себе тоже не запускают скилл. Если указан другой стиль, оставь запрос ему. Если для задачи нужен выбор стиля, а он неясен, уточни его. Исключи CSS, UI, простые заливки и ретушь фото.
+A quotation, a negation, a comparison or a discussion about installing or maintaining the skill does not select this style. Do not infer a choice from an earlier message, a visual resemblance, a study name or words such as “gradient”, “again”, “our style”, “rays” or “blur”. Leave other styles to their own instructions. Ask which style only if the task requires a choice. Exclude CSS, UI work, simple fills and photo retouching.
 
-## Результат
+## Output
 
-Создавай самостоятельные квадратные фоны с ощущением света в движении. По умолчанию выдай один готовый PNG 4096 × 4096 px (4K, 1:1, sRGB). Для каждого выбранного рисунка считай финал по параметрам с нуля. Не увеличивай миниатюры. Без букв, цифр, плашек, логотипов, рамок и мокапов. Для серии выдай отдельные файлы. Тексты с референсов игнорируй.
+Deliver one full-bleed 4096 × 4096 px PNG by default (4K, square, sRGB). Render each selected composition from its parameters at final resolution. Never upscale a draft. Keep all letters, numbers, captions, logos, frames and mockups off the artwork. Ignore text in references. Deliver separate files for a series.
 
-## Что меняется при запуске
+## What to vary
 
-- При обычном запуске, в серии и в стресс-тесте для каждого кадра создай новый рисунок и новую палитру. Даже внутри одной серии меняй оба. Сохрани характер света, размытия и зерна. Любимые работы задают критерии качества. Прошлые композиции, названия и наборы цветов не используй как меню, стартовые карты или основу случайной перекраски.
-- Фиксируй только то, что явно попросили сохранить. «В теплой гамме» задает диапазон для новых палитр. «В той же палитре» фиксирует цвета. Для «вот так направь» прочитай логику движения по эскизу, убери направляющие из результата. Для явной вариации используй названный исходник.
-- Geometry Study – разные рисунки в одной палитре. Color Study – разные новые палитры на одной геометрии с прежними светотенью, размытием и зерном. Style Study – сохрани рисунок и цвет, меняй только указанные параметры оптики. «Без цвета» – показывай светлоту. Для пробы без заданного образца создай единую основу с нуля. Если просят сохранить конкретный недоступный оригинал, запроси его или данные запуска.
-- Явный бриф важнее режима по умолчанию. Если просят только разбор или промпт, остановись на нем.
+- For an ordinary request, a series or a stress test, generate both a new composition and a new palette for every frame. Keep the character of the light, softness and grain. Favorites define quality criteria. Never use earlier images, names or palette lists as a preset menu or as the basis for random recoloring.
+- Lock only what the user explicitly wants to keep. “Warm colors” constrains new palettes. “The same palette” locks the colors. Read directional sketches for their underlying motion and omit all guides from the image. For an explicit variation, use the named source.
+- **Geometry study** – compare different layouts in one palette.
+- **Color study** – compare fresh palettes on one layout. Preserve the intended tonal structure, softness and grain.
+- **Style study** – keep layout and palette fixed. Change only the requested optical controls.
+- For grayscale, show tonal structure. If a study has no starting image, generate a common base. If the user wants an exact source preserved and it is unavailable, request that source or its run data.
+- Follow the explicit brief. If the user only wants analysis or a prompt, stop there.
 
-## Сначала придумай рисунок
+## Compose the light
 
-1. Строй от отношений больших светлых, средних и темных масс. Реши, какая форма входит из-за края, где она исчезает, что продолжается за перекрытием и какой формы останется свободное место. Найди второе событие другого масштаба, которое меняет чтение первого. Тень имеет собственное направление.
-2. Свяжи поля между собой. Локально сжимай, сдвигай, дроби, обрывай, уводи в глубину или разворачивай часть массы. Выбирай операции и их порядок заново. Место встречи может быть зоной, прерывистой границей или вообще остаться за кадром. Свет может собираться, расходиться или проходить мимо. Цени обманчивую непрерывность за перекрытием и неравномерность деления.
-3. Внутри полей сделай неодинаковые группы бликов и провалов. Наклон наследуй частично. Варьируй длину, ширину, плотность, фокус и дистанцию между соседями. Пусть один след пропадает раньше соседних, другой распадается или читается только одним краем. Сохрани паузу.
-4. Для каждого нового рисунка рассмотри несколько черновых карт. Сравни в маленьком размере и в сером. В паре новых рисунков должны различаться минимум три вещи из пяти – пятно света, контур тени, связь полей, точки входа и выхода, ритм мелких деталей. Мысленно поверни и отзеркаль. Если описание одного рисунка подходит к другому при замене «слева» на «сверху», пересобери слабый. В миниатюре должно читаться второе движение. Если размытие свело все к параллельным мазкам, перестрой перекрытие или ось вторичного поля.
+1. Start with the relationships between large areas of light, midtone and shade. Decide where a shape enters the frame, where it disappears, what continues behind an overlap and how much open space remains. Give the shadow its own direction. Add a second movement at a different scale that changes how the first one reads.
+2. Relate the fields. Locally compress, shift, split, interrupt or turn part of a mass. Vary the operations and their order. The light can converge, spread or pass a neighboring region. The meeting place can be broad, broken or outside the frame. Let some fragments appear continuous across a gap.
+3. Within each field, group glints and dark cuts unevenly. Let a trace inherit some of the parent angle. Vary length, width, density, focus and spacing. Let one trace fade early, another break into pieces and a third show just one edge. Keep some quiet areas.
+4. Compare several drafts at thumbnail size and in grayscale. Look for differences in at least three of five features between new layouts – light mass, shadow contour, field relationships, entry and exit points, and detail rhythm. Rotate and mirror mentally. If reversing a direction describes the whole difference, rebuild the weaker draft. A second movement should survive at small scale. When blur leaves parallel brush marks, change an overlap or a secondary axis.
 
-## Как собрать цвет
+## Build a palette
 
-1. Выбери диапазон светлоты и два связанных направления изменения цвета. Задай собственный оттенок глубокой тени, разверни от нее полутона. Дай отражению сдвиг относительно среды, а свету – свое направление. Варьируй и близость оттенков, и температуру, и площадь освещения. Меняй отношения между цветами даже в соседних работах одной гаммы.
-2. Задай десять ролей в порядке генератора – глубокая тень, две среды, активный полутон, два рефлекса, переход, освещенное поле, свет и блик. Привяжи их к целым полям. Разные участки одного потока могут подхватить соседний цвет. Воздержись от отдельной радуги на каждом луче.
-3. В близкой гамме разводи тень, отражение и свет по подтону. В контрастной приглуши одну сторону, а в месте встречи дай промежуточный оттенок. Часто удачен более теплый блик, но возможен и прохладный. Допускай и яркие, и сдержанные работы. Приглушай цветность на пути к самому светлому небольшому участку. Сохраняй насыщенность локально в полутонах. Для фиолетового особенно проверяй, чтобы свет не стал неоновой фуксией и весь кадр не побледнел до однотонной сирени.
-4. Сравни по отдельности цвет тени, активную область, отражение, переход и свет. Пересобери палитру, если изменились только яркость, соседние HEX или все оттенки сдвинулись одинаково. Оценивай качество переходов отдельно от личного предпочтения конкретных оттенков.
+1. Choose a lightness range and two related hue directions. Give the deepest shadow a distinct hue, then develop midtones from it. Offset reflected light from the surrounding field. Give the lit side its own hue. Vary hue separation, temperature and illuminated area across the series.
+2. Assign ten roles in generator order – deep shadow, two environmental colors, active midtone, two reflections, transition, lit field, light and glint. Apply them to whole fields. Let parts of a streak pick up a neighbor's color. Avoid a rainbow on every ray.
+3. In analogous palettes, separate the undertones of shadow, reflection and light. In contrasting palettes, mute one side and mediate the meeting with a transitional hue. A glint may be warm or cool. Keep chroma local to the midtones and ease it toward the brightest small patch. Check violets for neon fuchsia highlights or an overall washed-out lilac cast.
+4. Compare the shadow, active area, reflection, transition and light individually. Rebuild palettes that differ only in brightness, a few adjacent hex values or a single global hue shift. Judge transitions separately from preference for particular hues.
 
-## Оптика
+## Optical character
 
-- Сохрани характер оптики. Длинная выдержка по локальным осям внутри полей, расфокус поперек. Широкая мягкая масса, несколько живых границ и редкие узкие смягченные блики. Разная резкость даже по длине одного следа. В самом конце едва заметное мелкое матовое зерно, в том числе в тенях.
-- Отбракуй симметричные песочные часы, одинокий штрих в пустоте, одинаковый шаг мазков, механическую звезду, дымные завитки, неоновые нити, четкие ленты, белые пересветы и предметные сцены. Устраняй причину на соответствующем этапе.
+- Suggest a long exposure along local axes and defocus across them. Balance broad soft masses, a few legible edges and occasional narrow, softened glints. Vary edge definition along a trace. Finish with fine matte grain, including in the shadows.
+- Reject symmetric hourglasses, a lone stroke in empty space, repeated brush spacing, mechanical starbursts, smoky curls, neon threads, sharp ribbons, blown-out whites and recognizable objects. Correct the underlying cause before rendering again.
 
-## Черновики и история
+## Drafts and history
 
-Если доступен Node.js, используй `scripts/map.cjs` из папки этого скилла. Пакеты не нужны. В примерах замени `map.cjs` на полный путь к этому файлу в кавычках. Результаты сохраняй вне папки установленного скилла. Скрипт строит карты для отбора (400 × 400) и отдельно рисует финалы в 4K. На машине с Node.js 22+ внешняя модель и ключи не нужны. Используй в проекте постоянную родительскую папку work/optical-gradients и новую подпапку для каждого запуска. Примеры ниже подразумевают, что ты уже в родительской папке. Подставляй свободные имена.
+Use the bundled `scripts/map.cjs` with Node.js 22 or newer. No external packages, image model or API keys are required. Replace `map.cjs` in each command below with the quoted absolute path to the script. Keep output outside the installed skill. Work in a stable parent folder such as `work/optical-gradients` with a fresh subdirectory per run. Substitute unused names.
 
-- Для четырех новых работ начни с `node map.cjs batch-A 12`. Для 12 работ сделай несколько запусков по 12–24 карты. Выбери разные по форме и цвету варианты. Не бери первые N автоматически.
-- Если зафиксирован диапазон, укажи ориентиры тонов OKLCH в градусах после auto через слеш – сначала для активного полутона, при необходимости для освещенной стороны. Пример формата `node map.cjs batch-B 12 new auto/210/95`. Выбери углы из брифа. Если диапазон тесен, ищи разнообразие внутри него вручную по десяти ролям.
-- Для одной новой палитры на нескольких рисунках – `node map.cjs shapes 12 new same`. Для сохранения цвета третьей карты – `node map.cjs shapes2 12 new "@batch-A/run.json#3"`.
-- Для новых цветов на третьей карте с сохранением светлоты ролей – `node map.cjs hues 8 "@batch-A/run.json#3" auto`. Для повторения обеих составляющих при настройке оптики передай ссылку на карту в обе позиции и количество 1. При сравнении цветов сверяй в сером с оригиналом и исправляй сдвиги светлоты. Для старых карт без данных о цвете ориентируйся на исходный PNG. Если просят точную вариацию, передай его как основу. Карта не восстанавливает готовый рендер пиксель в пиксель.
-- Аргументы – новая папка, число карт от 1 до 24, источник геометрии, источник цвета, необязательный путь к history.json. Можно явно передать 10 шестизначных HEX одной строкой через пробел. Так же переносится палитра старой версии. Для обычного запуска оставь случайный ключ new. Именованный ключ служит только тестам с заданной входной историей.
-- При новом запуске скрипт сверяется с optical-signatures.json из соседних папок и с отпечатками исследований. Эти данные служат только для отсева. При переезде передай предыдущий history.json пятым аргументом. Для каждой выбранной работы сохрани папку, индекс карты с единицы, run.json и связь с итоговым PNG. Перед переносом цвета или формы найди исходный индекс. Первый финал на листе мог быть шестой картой.
-- Без Node.js используй те же правила вручную. Для каждого кандидата заново задай отношения полей и десять цветовых ролей. Сравни доступные работы в цвете и в сером. Если истории нет, продолжай с чистого листа, обозначь границы проверки. Не обещай сравнение с недоступными работами.
+- For four new works, start with `node map.cjs batch-A 12`. For twelve, use several runs of 12–24 candidates. Select for differences in both shape and palette. Never take the first N automatically.
+- To constrain hues, pass OKLCH hue angles in degrees after `auto`. Give the active midtone first and optionally the illuminated side, as in `node map.cjs batch-B 12 new auto/210/95`. Use values from the brief. If the range is too narrow, explore the ten roles manually.
+- To compare shapes under one fresh palette, run `node map.cjs shapes 12 new same`. To use the third draft's palette on new compositions, run `node map.cjs shapes2 12 new "@batch-A/run.json#3"`.
+- To vary colors on the third composition while preserving target role lightness, run `node map.cjs hues 8 "@batch-A/run.json#3" auto`. Check the results in grayscale and adjust any tonal drift. To keep everything fixed, reuse the same reference for both arguments with count 1, or render the original reference directly. An old guide cannot recover a separate image model's render pixel for pixel. Use its PNG if the user asks for a close variation.
+- Arguments are a new directory, count from 1 to 24, geometry source, color source and an optional history file. A string of ten space-separated six-digit hex values can also supply a palette. Use the random key `new` for ordinary work. Reserve named seeds for controlled tests with known history.
+- A fresh run checks signatures from past studies and `optical-signatures.json` in sibling directories. These keys only filter similar candidates. When moving to another workspace, pass the prior `history.json` as the fifth argument. Keep the selected run directory, one-based map index, `run.json` and matching PNG together. Look up the original index before reusing shape or color. The first final may have been draft six.
+- If history is unavailable, start fresh and state the limits of comparison. Never claim to have checked unseen work.
 
-## Рендер и отбор
+## Render and review
 
-1. На каждую выбранную карту запусти `node map.cjs --render "@batch-A/run.json#3" final-03.png`. Замени папку и индекс на реальные. В серии рендери по очереди. Для быстрого сравнения оптики доступен `--proof` вместо `--render` (512 × 512). Черновики не выдавай за финалы.
-2. Добавь `--gray` для работы без цвета. В Style Study сохрани ту же ссылку и меняй только нужный множитель – `--blur 1.25` смягчает границы, `--grain 0.8` уменьшает зерно. По умолчанию оба равны 1. Диапазоны 0.5–2 и 0–3 соответственно. Одинаковые параметры и версия сохраняют композицию, палитру и расположение зерна. Для разбора используй `node map.cjs --explain "@batch-A/run.json#3"`.
-3. Без исполнения кода отдай воспроизводимые команды для Node.js и обозначь, что финал не собран. Если пользователь прямо просит другую модель, передай ей карту и опиши отношения масс, углы, переходы, паузы и оптику. Укажи фактическое разрешение. Для этой вариации точное совпадение с математическим рендером не гарантировано.
-
-Проверь PNG командой `node map.cjs --check a.png b.png`. Сверь width и height каждого финала с 4096. При несовпадении проверь команду и пересчитай. Передай доступные прошлые финалы первыми, новые за ними. Подходят непрозрачные квадратные PNG RGB или RGBA, 8 бит на канал, без чересстрочной развертки, до 6144 px. Для других форматов проверь вручную.
-
-- review отмечает сходство крупных пятен на сетке 7 × 7 с учетом поворотов и отражений, reviewColor – близость цветов по диапазонам светлоты среди переданных PNG. Это поводы проверить пару визуально. При сравнении игнорируй совпадение специально зафиксированной составляющей.
-- На маленьком черно-белом листе сравни силуэты с выровненным контрастом, на цветном – температуру, смысл переходов и распределение бликов. В масштабе 100% проверь зерно, плавность и края. Если что-то повторилось в финале, смени только повторившуюся составляющую и проверь заново.
-- Отдай отдельные PNG. Для серии добавь общий лист с нумерацией вне работ, для стресс-теста также черно-белый лист. Приложи рабочие ссылки на исходные 4K-файлы даже при наличии листа с превью.
+1. For each selected draft run `node map.cjs --render "@batch-A/run.json#3" final-03.png` with its real directory and index. Render a series one file at a time. Draft maps are 400 × 400. Substitute `--proof` for `--render` to compare optics at 512 × 512. Keep previews distinct from deliverables.
+2. Add `--gray` for grayscale. Use the same reference in a style study. For example, `--blur 1.25` softens edges and `--grain 0.8` reduces texture. Both default to 1. The ranges are 0.5–2 and 0–3 respectively. Keep the same renderer version and recipe to preserve the geometry, palette and grain pattern. Use `node map.cjs --explain "@batch-A/run.json#3"` to inspect the parameters.
+3. If code execution is unavailable, plan the composition and ten roles manually, supply reproducible Node.js commands and state that the final has not been rendered. Use an external image model only if expressly requested. Supply the map and describe the masses, angles, transitions, gaps and focus. Report actual resolution and explain that such a variation may differ from the procedural render.
+4. Run `node map.cjs --check a.png b.png` with previous images first and new work last. Confirm both dimensions are 4096 for each final. Re-render if necessary. This check accepts opaque square 8-bit RGB or RGBA non-interlaced PNGs up to 6144 px. Inspect other formats manually.
+5. `review` flags similar large shapes on a 7 × 7 grid including rotations and reflections. `reviewColor` compares color by lightness bands among the supplied PNGs. Review flagged pairs visually. Ignore intentional matches on locked features.
+6. Compare silhouettes in a small contrast-normalized grayscale sheet. Check temperature, transitions and glint distribution in color. Inspect edges, grain and smoothness at 100%. If a feature repeats unintentionally, regenerate just that feature and recheck.
+7. Deliver accessible links to each original PNG. For a series include a contact sheet with numbering outside each image. Add a grayscale sheet for a stress test.

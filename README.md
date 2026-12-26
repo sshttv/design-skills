@@ -1,26 +1,26 @@
 # Design Skills
 
-[English](README.en.md) · [Скачать Optical Gradients 1.3.0](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.0/downloads/optical-gradients.zip) · [Все выпуски](https://github.com/sshttv/design-skills/releases)
+[Download Optical Gradients 1.3.1](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/downloads/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
 
 ## Optical Gradients
 
-Квадратные фоны без текста. **Каждый финал – отдельный PNG 4096 × 4096 px, sRGB.** Скилл заново строит рисунок и подбирает палитру для каждой работы. Движение задают локальные направления света, мягкость границ и редкие узкие блики.
+Each background is a **4096 × 4096 sRGB PNG** with no text or borders. The script generates a new composition and a new palette for each image. Directional light, uneven focus and a fine matte grain hold the series together.
 
-![Три независимых рисунка. Зеленая диагональ, синий клин со светом справа и розовые лучи на янтарном фоне](examples/optical-gradients/series.jpg)
+![Three independent compositions in deep green, blue and amber](examples/optical-gradients/series.jpg)
 
-[Образцы 4K](#образцы-4k) · [Как устроен рисунок](#как-устроен-рисунок) · [Как устроен цвет](#как-устроен-цвет) · [Повторить пример](#повторить-пример)
+[4K samples](#4k-samples) · [Geometry](#geometry) · [Color](#color) · [Reproduce this image](#reproduce-this-image)
 
-## Как попробовать
+## Try it
 
-Выбери один способ установки. В новом чате напиши, например
+Pick one installation method below, then start a fresh chat.
 
-> Сделай четыре оптических градиента. Два в теплой гамме, два в холодной. У каждого свой рисунок и палитра.
+> Create four optical gradients. Use warm colors for two and cool colors for two. Give each one a distinct composition and palette.
 
-Для запуска назови стиль явно – «оптический градиент», Optical Gradients или `optical-gradients`. По запросу «сделай фон» стиль не выбирается автоматически.
+Mention **Optical Gradients** or `optical-gradients` explicitly. A generic request for a background should leave the style open.
 
-### Claude и ChatGPT
+### Claude and ChatGPT
 
-Скачай [ZIP со скиллом](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.0/downloads/optical-gradients.zip). В Claude открой **Plugins → Add → Upload plugin** или **Customize → Skills → Upload a skill**. В ChatGPT, если доступна загрузка, открой **Plugins → Skills → Add → Upload from your computer**. Выбери скачанный ZIP и проверь, что скилл включен. В архиве исходного кода всего репозитория другая структура.
+[Download the skill ZIP](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/downloads/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if your workspace supports skill uploads, open **Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
 
 ### Codex
 
@@ -36,96 +36,98 @@ claude plugin marketplace add sshttv/design-skills
 claude plugin install optical-gradients@sshttv-design
 ```
 
-После установки открой новую сессию. Первую команду для своего приложения достаточно выполнить один раз. Доступ к личным аккаунтам автора не нужен.
+Start a new session after installation. Only the first installation requires adding this marketplace. You can ask in your own language. Name the optical gradient style explicitly.
 
-## Как управлять результатом
+## What to expect
 
-| Задача | Пример продолжения в том же чате |
-| --- | --- |
-| Геометрия | Сделай шесть оптических градиентов без цвета. Меняй масштаб и расположение крупных пятен. |
-| Палитра | Возьми рисунок 03. Покажи четыре оптических градиента в разных палитрах на этой геометрии. |
-| Обработка | Для оптического градиента 02 сохрани рисунок и цвета. Сравни три варианта размытия и зерна. |
+- **Composition** – “Make six optical gradients in grayscale and vary the shapes and spacing.”
+- **Color** – “Use the geometry of image 03 and explore four optical gradient palettes.”
+- **Focus** – “Keep optical gradient 02’s composition and palette. Compare three blur and grain settings.”
 
-Для финала нужен запуск кода с Node.js 22+. В Claude достаточно исполнения кода и создания файлов. Скрипт работает без сетевых запросов, сторонних пакетов и ключей к моделям изображений. Чат без доступа к коду сможет подготовить команды для локального запуска.
+Rendering requires a code execution environment with Node.js 22+ and permission to create files. It needs no external image model, API keys or npm packages. It makes no network requests. In a chat without code execution, the assistant can provide the exact commands to run locally.
 
-## Образцы 4K
+### Updating an installation
 
-[![Финал. Синее поле со светлой диагональю справа](examples/optical-gradients/arc-12.jpg)](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.0/examples/optical-gradients/arc-12-4k.jpg)
+For a manual ZIP installation, get the skill ZIP from the latest release and replace your previous copy. For marketplace installations, refresh the marketplace and update the installed plugin before opening a new session. An assistant that reads the skill from a connected source only needs that source. Avoid enabling two copies under the same name.
 
-[PNG 4096 × 4096 без зерна](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.0/examples/optical-gradients/arc-12-smooth.png) · [JPEG 4096 × 4096 с зерном](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.0/examples/optical-gradients/arc-12-4k.jpg)
+## 4K samples
 
-По умолчанию скилл сохраняет PNG с зерном. Его можно получить по [командам ниже](#повторить-пример). JPEG здесь нужен для просмотра.
+[![Light falling diagonally across a blue field](examples/optical-gradients/arc-12.jpg)](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/examples/optical-gradients/arc-12-4k.jpg)
 
-В разборе ниже – седьмая карта из серии с ключом `arc-12`. Ее внутренний номер `arc-12/75` отличается от номера на листе, потому что часть кандидатов отсеивается. Эти параметры зафиксированы только для воспроизведения примера.
+[4096 × 4096 PNG without grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/examples/optical-gradients/arc-12-smooth.png) · [4096 × 4096 JPEG with grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.3.1/examples/optical-gradients/arc-12-4k.jpg)
 
-## Как устроен рисунок
+The default output is a PNG with grain. [Run the example](#reproduce-this-image) for the lossless original. This page uses a JPEG for viewing.
 
-![Слева направо видны оси четырех полей, светотень и готовый градиент](examples/optical-gradients/geometry.jpg)
+This is the seventh accepted map for the seed `arc-12`. The internal ID is `arc-12/75` because the generator filters out candidates. The fixed seed is only for this walkthrough.
 
-Слева – основные оси и границы до деформации. В центре – светотень без цвета. Справа – финал. Проследи за темной областью в середине. Ее сужают два движения разного масштаба – длинная светлая диагональ справа и группа коротких следов снизу слева.
+## Geometry
 
-Скрипт создает от трех до пяти полей. У каждого следующего есть родитель. Центр сдвигается вдоль его оси и поперек нее, угол меняется на 0,34–1,91 радиана в одну из сторон. Так направления остаются связанными, даже если точки встречи уходят за край кадра.
+![Four axes, the grayscale composition and the final color render](examples/optical-gradients/geometry.jpg)
 
-| Поле | Центр (x, y) | Угол | Полудлина / полуширина | Что видно в кадре |
+Follow the dark wedge through the center. The long sweep of light on the right and the shorter marks at the lower left narrow the space between them. The first panel shows the axes and outlines before deformation. The second isolates the tonal structure. The third adds color.
+
+Three to five fields shape the image. Each new field shifts along and across a parent axis, then turns by 0.34–1.91 radians in either direction. This keeps the fields related even if they meet outside the frame.
+
+| Field | Center (x, y) | Angle | Half-length / half-width | Visible effect |
 | --- | --- | ---: | --- | --- |
-| 1 | 0,191 / 0,099 | −10,3° | 0,839 / 0,232 | Короткий теплый просвет вверху слева |
-| 2 | −0,040 / 0,012 | 98,4° | 0,801 / 0,250 | Холодный край слева |
-| 3 | 0,675 / 0,343 | 58,5° | 0,900 / 0,175 | Длинная светлая диагональ справа |
-| 4 | −0,040 / 0,606 | 29,3° | 0,733 / 0,229 | Косые следы в нижнем синем поле |
+| 1 | 0.191 / 0.099 | −10.3° | 0.839 / 0.232 | A warm patch at the upper left |
+| 2 | −0.040 / 0.012 | 98.4° | 0.801 / 0.250 | A cool left edge |
+| 3 | 0.675 / 0.343 | 58.5° | 0.900 / 0.175 | A long diagonal on the right |
+| 4 | −0.040 / 0.606 | 29.3° | 0.733 / 0.229 | Short cuts in the blue area below |
 
-**Как считается один пиксель.** Сторона квадрата равна 1, начало координат вверху слева, ось Y идет вниз. Для центра поля `(a, b)` берем `dx = x − a`, `dy = y − b`. Проецируем точку на ось поля и ее нормаль.
+**From a point to a pixel.** The square has a side of 1. Start at the top left, with Y increasing downwards. For a center at `(a, b)`, take `dx = x − a` and `dy = y − b`. Project the point along and across the axis.
 
 ```text
-p  = ( dx × cos θ + dy × sin θ) / полудлина
-q₀ = (−dx × sin θ + dy × cos θ) / полуширина
-q  = q₀ − изгиб × p²
-ρ  = √(p² + (q / max(0.18, 1 + сужение × p))²)
+p  = ( dx × cos θ + dy × sin θ) / half-length
+q₀ = (−dx × sin θ + dy × cos θ) / half-width
+q  = q₀ − bend × p²
+ρ  = √(p² + (q / max(0.18, 1 + taper × p))²)
 ```
 
-Для точки `(0,75, 0,50)` в поле 3 получаем `p ≈ 0,193` и `q₀ ≈ 0,102`. Точка близка к оси. На границе `ρ = 1` вклад плавно затухает. Мягкость у двух краев различается. В этом рисунке 20 базовых слоев и 219 локальных следов. Часть перекрыта, часть уходит за кадр.
+In field 3, the point `(0.75, 0.50)` gives `p ≈ 0.193` and `q₀ ≈ 0.102`, close to the axis. Opacity fades smoothly around `ρ = 1`. The two edges have different softness. This composition has 20 base layers and 219 local streaks. Some overlap or fall outside the frame.
 
 <details>
-<summary>Как отсеиваются повторы</summary>
+<summary>How the generator filters similar shapes</summary>
 
-До подбора палитры считаем нейтральную карту 28 × 28. В примере 99 из 784 отсчетов попали в тени (уровень ниже 63), 217 – в свет (выше 123). Из них 65 – яркие участки (выше 174). Допустимые диапазоны – 72–465, 105–475 и 22–205 соответственно.
+Before choosing colors, the script tests a 28 × 28 neutral map. Out of 784 samples, 99 are dark (below 63), 217 are light (above 123), including 65 highlights (above 174). The respective limits are 72–465, 105–475 and 22–205.
 
-Каждые 4 × 4 отсчета сворачиваем в среднее. Получаем сетку 7 × 7. После вычитания среднего и нормирования сравниваем ее с поворотами и отражениями предыдущих рисунков. Максимальное абсолютное сходство здесь 0,617 при пороге отсева 0,79. Готовый цветной PNG проверяем отдельно. Для него результат 0,599, а порог визуальной проверки 0,74.
+Each 4 × 4 block becomes one average in a 7 × 7 grid. The generator centers and normalizes the grid and compares it with rotations and reflections of prior layouts. Maximum absolute correlation here is 0.617, below the rejection threshold of 0.79. A separate check on the finished color PNG returns 0.599. Scores above 0.74 flag a visual review.
 
 </details>
 
-## Как устроен цвет
+## Color
 
-![Десять цветов примера, пронумерованных в порядке генератора](examples/optical-gradients/palette.png)
+![The ten swatches in generator order](examples/optical-gradients/palette.png)
 
-Каждый цвет получает роль. Два направления в этом примере заданы как `auto/248/107` в градусах OKLCH. Допуск для активного полутона ±9°, для освещенной стороны ±8°. В результате полутон ушел в синий, свет – в теплый желтый. По пути между ними появился приглушенный зеленый.
+`auto/248/107` requests two OKLCH hue angles. The active midtone can move by ±9° and the lit side by ±8°. This run pairs a saturated blue with a warm yellow and uses a muted green between them.
 
-| Роли | Назначение | Что меняется |
+| Roles | Purpose | Color decision |
 | --- | --- | --- |
-| 1–3 | Тень и два цвета среды | Оттенок меняется от 283° до 256° вместе с ростом светлоты. |
-| 4 | Активный полутон | В синем `#2D93DB` цветность достигает 0,141. |
-| 5–6 | Рефлексы | Голубой и холодный лиловый расходятся по разные стороны от синего. |
-| 7 | Переход | Зеленый `#7FA382` имеет цветность 0,062. Он смягчает встречу синего и желтого. |
-| 8–10 | Освещенное поле, свет и блик | Цветность к блику снижается с 0,077 до 0,038. Блик сохраняет теплый оттенок. |
+| 1–3 | Shadow and environment | As lightness increases, hue moves from 283° to 256°. |
+| 4 | Active midtone | Blue `#2D93DB` reaches a chroma of 0.141. |
+| 5–6 | Reflections | Cyan and cool lilac sit on opposite sides of the blue hue. |
+| 7 | Transition | Green `#7FA382` has a chroma of 0.062 and softens the blue-to-yellow transition. |
+| 8–10 | Lit field, light and glint | Chroma falls from 0.077 to 0.038. The glint stays warm. |
 
-**Расчет перехода.** Обозначим светлоту тени, полутона и блика через L, M и H. Для случайного числа k от 0 до 1 тень получает `L = 0.19 + 0.36 × k^2.6`. Полутон проходит 34–49% расстояния от L до 1. Для блика берем большее из случайного значения 0,85–0,95 и M + 0,17.
+**Calculating the transition.** Let L, M and H stand for the lightness of shadow, midtone and glint. With a random k between 0 and 1, `L = 0.19 + 0.36 × k^2.6`. M moves 34–49% of the way from L to 1. H takes the larger of a random number in 0.85–0.95 and M + 0.17.
 
-В примере M ≈ 0,640 и H ≈ 0,922. У перехода своя доля этого интервала – `0,640 + 0,14 × (0,922 − 0,640) ≈ 0,679`. Если цвет выходит за охват sRGB, скрипт умножает его цветность на 0,93 до попадания в охват. В таблице приведены округленные значения после перевода в 8-битный sRGB.
+Here M ≈ 0.640 and H ≈ 0.922. The transition takes 14% of the gap, so `0.640 + 0.14 × (0.922 − 0.640) ≈ 0.679`. For out-of-gamut colors, the script multiplies chroma by 0.93 until the color fits sRGB. The table uses rounded measurements from 8-bit sRGB.
 
-![Один рисунок с сине-желтой, коралловой и зелено-персиковой палитрами](examples/optical-gradients/variations.jpg)
+![The same geometry in blue and yellow, coral, and green and peach](examples/optical-gradients/variations.jpg)
 
-В трех вариантах совпадают оси, расположение бликов и зерно. Меняются оттенки и цветность при сохранении целевой светлоты каждой роли. [Параметры трех вариантов](examples/optical-gradients/run.json) идут слева направо, с индексами 1–3.
+These variations preserve the axes, glints, grain and target lightness of each role while changing hue and chroma. The [three saved recipes](examples/optical-gradients/run.json) are numbered 1–3 from left to right.
 
-При свободном выборе цвета скрипт дополнительно сравнивает шесть ролей (1, 4, 5, 7, 8 и 10) с предыдущими работами в OKLab. Для каждой роли считает `(0,47 × ΔL)² + Δa² + Δb²`, усредняет шесть значений и берет квадратный корень. Так смена одной только яркости меньше влияет на оценку новизны. Порог расстояния в серии – 0,051, при заданном тоне – 0,039. Для сохраненной истории – 0,032.
+To compare palettes, the script checks roles 1, 4, 5, 7, 8 and 10 in OKLab. It computes `(0.47 × ΔL)² + Δa² + Δb²` per role, then takes the square root of the mean over all six. A change in lightness alone carries less weight. The minimum distance within a series is 0.051, or 0.039 with a hue constraint. For saved history the threshold is 0.032.
 
-## Фокус и зерно
+## Focus and grain
 
-![Один и тот же участок 440 × 260 без зерна слева и с зерном справа](examples/optical-gradients/grain.png)
+![Two 440 × 260 crops before and after grain](examples/optical-gradients/grain.png)
 
-Два фрагмента по 440 × 260 пикселей из одной работы. Слева `--grain 0`, справа стандартное `--grain 1`. После смешивания слоев прибавляем одинаковую поправку ко всем трем каналам. Для двух случайных чисел от 0 до 1 она равна `3,7 × grain × (r₁ + r₂ − 1)`. Чтобы смягчить границы, сохрани исходную карту и попробуй `--blur 1.25`.
+Each crop is 440 × 260 pixels. The left has `--grain 0`, the right has the default `--grain 1`. After blending the layers, the renderer adds the same offset to all three channels. With two random numbers between 0 and 1, the offset is `3.7 × grain × (r₁ + r₂ − 1)`. Keep the same map and try `--blur 1.25` to soften the edges.
 
-## Повторить пример
+## Reproduce this image
 
-В корне скачанного репозитория запусти команды в новой рабочей копии. Первая открывает папку скилла. Дальше создаются 12 карт, выводятся расчеты седьмой, строится оригинал и проверяется PNG.
+Start at the root of a fresh checkout. Enter the skill directory, generate 12 maps, inspect the seventh, render it and verify the file.
 
 ```sh
 cd plugins/optical-gradients/skills/optical-gradients
@@ -135,8 +137,8 @@ node scripts/map.cjs --render "@study/run.json#7" final-07.png
 node scripts/map.cjs --check final-07.png
 ```
 
-Карты 400 × 400 нужны для быстрого отбора. Рендер берет из `run.json` ключ рисунка и десять цветов, затем рассчитывает 16 777 216 пикселей. Превью при этом не читается. Для новой серии замени `study` на свободное имя, `arc-12` на `new` и убери `auto/248/107`, если хочешь свободный выбор цвета.
+The 400 × 400 maps are only for selection. The renderer reads the layout ID and ten colors from `run.json` and computes all 16,777,216 pixels directly. For a new series, choose an unused directory instead of `study`, switch `arc-12` to `new` and omit `auto/248/107` to explore unrestricted hues.
 
-Для проверки установки в корне репозитория запусти `node tests/smoke.cjs`. Тест удаляет копии черновиков во временной папке и проверяет, что скрипт по-прежнему создает полноценный PNG.
+Run `node tests/smoke.cjs` from the repository root to test the install. The test removes the temporary draft images before checking that the renderer still produces the full PNG.
 
-[Инструкция скилла](plugins/optical-gradients/skills/optical-gradients/SKILL.md) · [Код генератора](plugins/optical-gradients/skills/optical-gradients/scripts/map.cjs) · [Лист ранних экспериментов](examples/optical-gradients.jpg)
+[Skill instructions](plugins/optical-gradients/skills/optical-gradients/SKILL.md) · [Generator source](plugins/optical-gradients/skills/optical-gradients/scripts/map.cjs) · [Earlier studies](examples/optical-gradients.jpg)
