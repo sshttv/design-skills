@@ -2,16 +2,22 @@
 name: optical-gradients
 description: "Render original, text-free 4096 × 4096 PNGs only when the current request explicitly asks for the Optical Gradients style, optical-gradients, or a direct translation of the style name. Skip generic gradients, CSS, UI and photo edits."
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
-# Optical Gradients
+# Optical Gradients 1.5.0
 
 ## When to use this skill
 
 Use this skill only if the user explicitly chooses the optical gradient style in the current message or invokes `optical-gradients`. Accept the style name in the user's language, including Russian, in any case, number or grammatical form. “Make four optical gradients” is an explicit request. Reply in the user's language.
 
 A quotation, a negation, a comparison or a discussion about installing or maintaining the skill does not select this style. Do not infer a choice from an earlier message, a visual resemblance, a study name or words such as “gradient”, “again”, “our style”, “rays” or “blur”. Leave other styles to their own instructions. Ask which style only if the task requires a choice. Exclude CSS, UI work, simple fills and photo retouching.
+
+## Check the renderer before generating
+
+Use only this release's bundled `scripts/map.cjs` for every new draft, proof and final. Before choosing compositions or colors, run `node "/absolute/path/to/scripts/map.cjs" --preflight .` in the writable working directory, substituting the actual path. Continue only after a real exit code of 0 and JSON with `"ready":true`, `"engine":"optical-gradients"` and `"version":"1.5.0"`. Never infer success from the presence of the skill, a Node version or an earlier chat. Skip this step for discussion or delivery of existing files.
+
+**Stop if the command is unavailable, fails or returns a different result.** This also applies if the renderer fails later. Never substitute a custom script, WebGL, Canvas, SVG, Python, an image model or a hand-drawn approximation. Never present drafts as finals. State the observed blocker, which finals are missing, and one way to retry with the same renderer. For example, use a regular chat with code execution or run `node scripts/map.cjs --preflight .` from a writable unpacked skill folder with Node.js 22+. Retry only after fixing the cause. A different renderer requires a separate explicit request and its output must be labeled as a separate experiment.
 
 ## Output
 
@@ -62,7 +68,7 @@ Use the bundled `scripts/map.cjs` with Node.js 22 or newer. No external packages
 
 1. For each selected draft run `node map.cjs --render "@batch-A/run.json#3" final-03.png` with its real directory and index. Render a series one file at a time. Draft maps are 400 × 400. Substitute `--proof` for `--render` to compare optics at 512 × 512. Keep previews distinct from deliverables.
 2. Add `--gray` for grayscale. Use the same reference in a style study. For example, `--blur 1.25` softens edges and `--grain 0.8` reduces texture. Both default to 1. The ranges are 0.5–2 and 0–3 respectively. Keep the same renderer version and recipe to preserve the geometry, palette and grain pattern. Use `node map.cjs --explain "@batch-A/run.json#3"` to inspect the parameters.
-3. If code execution is unavailable, plan the composition and ten roles manually, supply reproducible Node.js commands and state that the final has not been rendered. Use an external image model only if expressly requested. Supply the map and describe the masses, angles, transitions, gaps and focus. Report actual resolution and explain that such a variation may differ from the procedural render.
+3. Keep partially completed runs separate. After a successful retry, render only missing finals from their original recipes and verify the complete set before packaging.
 4. Run `node map.cjs --check a.png b.png` with previous images first and new work last. Confirm both dimensions are 4096 for each final. Re-render if necessary. This check accepts opaque square 8-bit RGB or RGBA non-interlaced PNGs up to 6144 px. Inspect other formats manually.
 5. `review` flags similar large shapes on a 7 × 7 grid including rotations and reflections. `reviewColor` compares color by lightness bands among the supplied PNGs. Review flagged pairs visually. Ignore intentional matches on locked features.
 6. Compare silhouettes in a small contrast-normalized grayscale sheet. Check temperature, transitions and glint distribution in color. Inspect edges, grain and smoothness at 100%. If a feature repeats unintentionally, regenerate just that feature and recheck.

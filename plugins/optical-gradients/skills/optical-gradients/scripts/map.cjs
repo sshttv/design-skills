@@ -1,7 +1,7 @@
 const fs=require("node:fs"), z=require("node:zlib"), path=require("node:path");
 const [out,count="1",source="new",colors="auto",prior]=process.argv.slice(2);
 const n=Number(count);
-if(!["--deliver","--check","--render","--proof","--explain"].includes(out)&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
+if(!["--preflight","--deliver","--check","--render","--proof","--explain"].includes(out)&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
 const parse=s=>s.trim().split(/[ ,]+/).map(h=>{
  if(!/^#?[\da-f]{6}$/i.test(h))throw Error("Use RRGGBB");
  return h.replace("#","").match(/../g).map(x=>parseInt(x,16));
@@ -371,6 +371,40 @@ function render(planes,pal,id,N,focus,grain){
  return pixels;
 }
 const neutral=[25,58,78,79,144,127,118,171,206,237].map(v=>[v,v,v]);
+// Test the real optical pass and a PNG round trip in the intended output folder.
+// No drafts, recipes, history, or persistent readiness flags are created.
+function preflight(folder) {
+ let tmp;
+ try {
+  if(process.release.name!=="node" || Number(process.versions.node.split(".")[0])<22)
+   throw Error("Node.js 22+ is required");
+  const id="engine-check/1",size=32;
+  const rgb=render(optics(design(id),id),neutral,id,size,1,0);
+  if(rgb.length!==size*size*3 || !rgb.some(c=>c!==rgb[0]))throw Error("Optical pass failed");
+  const bytes=png(rgb,size);
+  tmp=fs.mkdtempSync(path.join(folder,".optical-check-"));
+  const file=path.join(tmp,"probe.png");
+  fs.writeFileSync(file,bytes,{flag:"wx"});
+  const check=readGrid(file);
+  if(check.width!==size || check.height!==size || !fs.readFileSync(file).equals(bytes))
+   throw Error("PNG round trip failed");
+ } finally {
+  if(tmp)fs.rmSync(tmp,{recursive:true});
+ }
+}
+function requireEngine(folder) {
+ try { preflight(folder); }
+ catch(error) {
+  console.error(JSON.stringify({ready:false,engine:"optical-gradients",error:error.message}));
+  process.exit(1);
+ }
+}
+if(out==="--preflight"){
+ if(process.argv.length>4)throw Error("Use --preflight [existing working directory]");
+ requireEngine(path.resolve(process.argv[3]||"."));
+ console.log(JSON.stringify({ready:true,engine:"optical-gradients",version:"1.5.0",node:process.versions.node}));
+ process.exit(0);
+}
 if(["--render","--proof","--explain"].includes(out)){
  const item=ref(count);
  if(!item)throw Error("Use @path/run.json#N");
@@ -398,6 +432,7 @@ if(["--render","--proof","--explain"].includes(out)){
   if(!["--blur","--grain"].includes(opts[i++]))throw Error("Unknown render option");
  }
  if(!/\.png$/i.test(source)||fs.existsSync(source))throw Error("Choose a new .png file");
+ requireEngine(path.dirname(path.resolve(source)));
  const N=out==="--render"?4096:512;
  const col=gray?pal.map(c=>{const g=.213*c[0]+.715*c[1]+.072*c[2];return [g,g,g]}):pal;
  const bytes=png(render(planes,col,item.id,N,focus,grain),N);
@@ -415,6 +450,10 @@ const fresh=source==="new"||!!fixed;
 const seed=fresh?require("node:crypto").randomBytes(12).toString("hex"):source;
 if(!seed||seed.length>160||/[\n\r]/.test(seed))throw Error("Invalid seed");
 const parent=path.dirname(path.resolve(out)),hist=[];
+// Allow nested output folders while checking the nearest existing parent.
+let target=parent;
+while(!fs.existsSync(target)&&path.dirname(target)!==target)target=path.dirname(target);
+requireEngine(target);
 function include(rows){
  if(!Array.isArray(rows)||rows.some(x=>!x||!/^([A-Z]){49}$/.test(x.sig)||x.tone&&!/^[A-Za-z0-9+/]{24}$/.test(x.tone)))throw Error("Invalid history");
  for(const t of rows)hist.push({sig:t.sig,tone:t.tone});

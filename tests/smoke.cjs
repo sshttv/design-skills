@@ -19,6 +19,30 @@ try {
   assert.match(text, /scripts\/map\.cjs/);
   assert.match(text, /version: "\d+\.\d+\.\d+"/);
   assert.doesNotMatch(text, /\p{Script=Cyrillic}/u, 'Public skill instructions must be in English');
+  // A probe exercises the same renderer as a final. It must leave no files behind.
+  const ready = maps('--preflight', '.');
+  assert.equal(ready.ready, true);
+  assert.equal(ready.engine, 'optical-gradients');
+  assert.equal(ready.version, text.match(/version: "([^"]+)"/)[1]);
+  assert.equal(ready.node, process.versions.node);
+  assert.match(text, /--preflight \./);
+  assert.ok(text.indexOf('--preflight') < text.indexOf('batch-A'));
+  assert.match(text, /Never substitute/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  assert.throws(() => run('--preflight', 'missing'), /"ready":false/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  const blocked = path.join(dir, 'ordinary file');
+  fs.writeFileSync(blocked, 'preserve');
+  assert.throws(() => run('--preflight', blocked), /"ready":false/);
+  assert.equal(fs.readFileSync(blocked, 'utf8'), 'preserve');
+  fs.unlinkSync(blocked);
+  // Simulate an unsupported runtime in a child process without requiring a second installation.
+  for(const args of [['--preflight','.'],['drafts','1']]){
+    assert.throws(()=>execFileSync(process.execPath, ['-e',
+      'Object.defineProperty(process.versions,"node",{value:"20.0.0"});require(process.argv[1])',
+      cli, ...args], {cwd:dir,stdio:'pipe'}), /Node.js 22\+/);
+  }
+  assert.deepEqual(fs.readdirSync(dir), []);
   const a = maps('control', '2', 'optical-check-12');
   assert.deepEqual(a.picked.map(x => x.id), ['optical-check-12/2', 'optical-check-12/4']);
   assert.equal(a.picked[0].palette, '291c0a 533019 71412e ab6150 d3869c e19a75 b36e84 ca8ebf e5b3dd fed5f2');
@@ -96,7 +120,7 @@ try {
   }
   assert.equal(at,end);
   assert.throws(() => run('--deliver','ready','final.png','next.png'), /fresh output directory/);
-  console.log('OK – drafts, history, unique layouts and colors, style controls and native 4096 × 4096 PNG, numbered preview and lossless ZIP');
+  console.log('OK – renderer preflight, failure handling, drafts, history, unique layouts and colors, style controls and native 4096 × 4096 PNG, numbered preview and lossless ZIP');
 } finally {
   fs.rmSync(dir, {recursive: true, force: true});
 }

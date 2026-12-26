@@ -1,6 +1,6 @@
 # Design Skills
 
-[Download Optical Gradients 1.4.0](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/downloads/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
+[Download Optical Gradients 1.5.0](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.5.0/downloads/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
 
 ## Optical Gradients
 
@@ -22,7 +22,7 @@ For a series, you get a numbered preview with its own download link, a ZIP conta
 
 ### Claude and ChatGPT
 
-[Download the skill ZIP](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/downloads/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if your workspace supports skill uploads, open **Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
+[Download the skill ZIP](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.5.0/downloads/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if your workspace supports skill uploads, open **Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
 
 ### Codex
 
@@ -46,7 +46,13 @@ Start a new session after installation. Only the first installation requires add
 - **Color** – “Use the geometry of image 03 and explore four optical gradient palettes.”
 - **Focus** – “Keep optical gradient 02’s composition and palette. Compare three blur and grain settings.”
 
-Rendering requires a code execution environment with Node.js 22+ and permission to create files. It needs no external image model, API keys or npm packages. It makes no network requests. In a chat without code execution, the assistant can provide the exact commands to run locally.
+Rendering requires a code execution environment with Node.js 22+ and permission to create files. It needs no external image model, API keys or npm packages. It makes no network requests.
+
+### Check your setup
+
+Start in a writable folder. From an unpacked skill directory, run `node scripts/map.cjs --preflight .`. From another folder, use the absolute path to the script. The test renders a 32 × 32 sample using the optical engine, writes and reads a temporary PNG, then removes it. A successful check returns `"ready":true` and the engine version. It does not change your history.
+
+If your chat cannot run the test, the skill should stop and explain how to retry. Use a regular chat with code execution or run the same script locally. An alternative renderer can change the geometry, light and grain. The skill requires an explicit request for a separate experiment before switching tools.
 
 ### Updating an installation
 
@@ -54,9 +60,9 @@ For a manual ZIP installation, get the skill ZIP from the latest release and rep
 
 ## 4K samples
 
-[![Light falling diagonally across a blue field](examples/optical-gradients/arc-12.jpg)](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/examples/optical-gradients/arc-12-4k.jpg)
+[![Light falling diagonally across a blue field](examples/optical-gradients/arc-12.jpg)](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.5.0/examples/optical-gradients/arc-12-4k.jpg)
 
-[4096 × 4096 PNG without grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/examples/optical-gradients/arc-12-smooth.png) · [4096 × 4096 JPEG with grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.4.0/examples/optical-gradients/arc-12-4k.jpg)
+[4096 × 4096 PNG without grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.5.0/examples/optical-gradients/arc-12-smooth.png) · [4096 × 4096 JPEG with grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.5.0/examples/optical-gradients/arc-12-4k.jpg)
 
 The default output is a PNG with grain. [Run the example](#reproduce-this-image) for the lossless original. This page uses a JPEG for viewing.
 
@@ -133,6 +139,7 @@ Start at the root of a fresh checkout. Enter the skill directory, generate 12 ma
 
 ```sh
 cd plugins/optical-gradients/skills/optical-gradients
+node scripts/map.cjs --preflight .
 node scripts/map.cjs study 12 arc-12 auto/248/107
 node scripts/map.cjs --explain "@study/run.json#7"
 node scripts/map.cjs --render "@study/run.json#7" final-07.png
