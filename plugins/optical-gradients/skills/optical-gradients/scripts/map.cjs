@@ -1,6 +1,10 @@
 const fs=require("node:fs"), z=require("node:zlib"), path=require("node:path");
-const [out,count="1",source="new",colors="auto",prior]=process.argv.slice(2);
+const args=process.argv.slice(2), balance=args[0]==="--balance";
+const refs=balance?args.slice(2):[];
+if(balance&&(refs.length<2||refs.length>24))throw Error("Use --balance OUT @run.json#N @run.json#M ... (2 to 24 selections)");
+const [out,count="1",source="new",colors="auto",prior]=balance?[args[1],refs.length]:args;
 const n=Number(count);
+if(balance&&(!out||out.startsWith("--")))throw Error("Use a fresh output directory");
 if(!["--preflight","--deliver","--check","--render","--proof","--explain"].includes(out)&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
 const parse=s=>s.trim().split(/[ ,]+/).map(h=>{
  if(!/^#?[\da-f]{6}$/i.test(h))throw Error("Use RRGGBB");
@@ -86,12 +90,39 @@ function readGrid(file,thumb,sourceBytes){
   }
  }
  if(thumb)return;
+ return {width:w,height:h,grid:a.map((v,i)=>v/num[i]),tone:bands(samples)};
+}
+// Equal-area bands give a wide shadow more influence than a narrow glint.
+function bands(samples){
  samples.sort((a,b)=>a[0]-b[0]);
- const tone=Buffer.from(Array.from({length:8},(_,i)=>{
+ return Buffer.from(Array.from({length:8},(_,i)=>{
   const g=samples.slice(Math.floor(i*samples.length/8),Math.floor((i+1)*samples.length/8));
   return [0,1,2].map(j=>Math.round((j?128:0)+255*g.reduce((t,c)=>t+c[j],0)/g.length));
  }).flat());
- return {width:w,height:h,grid:a.map((v,i)=>v/num[i]),tone};
+}
+// Compare the hue and chroma that survive actual overlaps. Moving the exposure
+// alone earns no separation. Colors live in the a,b plane, so hue wraps safely.
+const reviewGap=.055, targetGap=.065;
+function colorGap(a,b){
+ let da=0,db=0,s=0;
+ for(let j=1;j<a.length;j+=3){
+  const u=(a[j]-b[j])/255,v=(a[j+1]-b[j+1])/255;
+  s+=u*u+v*v; da+=u; db+=v;
+ }
+ return Math.sqrt(.7*s/8+.3*(da*da+db*db)/64);
+}
+// A large inter-image gap can also come from a flat color wash.
+// Prefer an undertone change inside the frame, without requiring complements.
+function colorTravel(t){
+ const zone=i=>[1,2].map(k=>(t[3*i+k]+t[3*i+3+k]-256)/510);
+ const shadow=zone(0),mid=zone(3),light=zone(6);
+ const step=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ return Math.min(.065,step(shadow,mid))+Math.min(.075,step(mid,light));
+}
+function proofTone(planes,palette,size=28){
+ const data=render(planes,palette,"color-proof",size,1,0),samples=[];
+ for(let i=0;i<data.length;i+=3)samples.push(lab([data[i],data[i+1],data[i+2]]));
+ return bands(samples);
 }
 // Build both downloads from the same ordered set of originals.
 // The preview uses a box filter. Only its margins carry the numbers.
@@ -184,8 +215,11 @@ if(out==="--check"){
   const {grid,tone,width,height}=readGrid(f),v=norm(grid);let score=-1,nearest=0;
   entries.forEach((group,i)=>{for(let y of group){const c=Math.abs(corr(v,y));if(c>score){score=c;nearest=i+1}}});
   const delta=seen.map(c=>distance(c,tone)),min=Math.min(...delta);
+  const gaps=seen.map(c=>colorGap(c,tone)),gap=Math.min(...gaps);
   const closest=nearest<=old.length?"study-"+nearest:path.basename(files[nearest-old.length-1]);
-  console.log(JSON.stringify({file:path.basename(f),width,height,closest,nearest,score:+score.toFixed(3),review:score>.74,closestColor:seen.length?path.basename(files[delta.indexOf(min)]):null,toneGap:+min.toFixed(3),reviewColor:min<.035}));
+  console.log(JSON.stringify({file:path.basename(f),width,height,closest,nearest,score:+score.toFixed(3),review:score>.74,closestColor:seen.length?path.basename(files[delta.indexOf(min)]):null,toneGap:seen.length?+min.toFixed(3):null,
+   closestPalette:seen.length?path.basename(files[gaps.indexOf(gap)]):null,colorGap:seen.length?+gap.toFixed(4):null,
+   reviewColor:min<.035||gap<reviewGap}));
   seen.push(tone);
   entries.push(views(v));
  }
@@ -402,7 +436,7 @@ function requireEngine(folder) {
 if(out==="--preflight"){
  if(process.argv.length>4)throw Error("Use --preflight [existing working directory]");
  requireEngine(path.resolve(process.argv[3]||"."));
- console.log(JSON.stringify({ready:true,engine:"optical-gradients",version:"1.5.0",node:process.versions.node}));
+ console.log(JSON.stringify({ready:true,engine:"optical-gradients",version:"1.6.0",node:process.versions.node}));
  process.exit(0);
 }
 if(["--render","--proof","--explain"].includes(out)){
@@ -501,30 +535,79 @@ function scheme(r){
   rgb(H,Math.min(r(.032,.079),T*.78),hi)
  ];
 }
-function palette(id){
+// Keep the existing ten-role color model and all explicit palette locks.
+// Evaluate automatic choices on this geometry with the final optical pass.
+function palette(id,planes,lightness,fallback){
  if(manual)return manual;
  if(series.length&&mode[1]==="same")return series[0].p;
- const r=random("tone/"+id);
+ const r=random("tone/"+id),compare=series.length>0,limited=!!mode[2];
  let best;
  for(let j=0;j<192;j++){
   let p=scheme(r);
-  if(levels)p=p.map((c,i)=>{
+  if(lightness)p=p.map((c,i)=>{
    const [,a,b]=lab(c);
-   return rgb(levels[i],Math.hypot(a,b),Math.atan2(b,a)*180/Math.PI);
+   return rgb(lightness[i],Math.hypot(a,b),Math.atan2(b,a)*180/Math.PI);
   });
   const key=pack(p);
   let far=.16,apart=.19;
   for(const b of banned)far=Math.min(far,distance(key,b));
   for(const t of series)apart=Math.min(apart,distance(key,t.key));
-  if(far<.032||apart<(mode[2] ? .039 : .051))continue;
-  const score=Math.min(.060,far)*.3+Math.min(.091,apart)+r(0,.034);
-  if(!best||score>best.score)best={p,key,score};
-  if(j>=21&&best)break;
+  if(far<.032||apart<(limited ? .039 : .051))continue;
+  let score=Math.min(.060,far)*.3+Math.min(.091,apart)+r(0,.034),tone,gap=Infinity;
+  if(compare){
+   tone=proofTone(planes,p);
+   for(const t of series)gap=Math.min(gap,colorGap(tone,t.tone));
+   // Reward a clear separation, then stop. Do not chase extreme chroma.
+   // Within a narrow brief or a long run keep the best feasible candidate.
+   const goal=limited ? .042 : targetGap;
+   const c=lab(p[3]),h=lab(p[7]),k=lab(p[9]);
+   const chroma=x=>Math.hypot(x[1],x[2]);
+   const rich=Math.max(chroma(c),chroma(h));
+   const penalty=Math.max(0,.095-rich)+Math.max(0,chroma(k)-.067);
+   score=.35*score+Math.min(.098,gap)+Math.max(2,series.length-1)*Math.min(0,gap-goal)
+     +.45*Math.min(.116,colorTravel(tone))-penalty;
+  }
+  if(!best||score>best.score)best={p,key,score,tone,gap};
+  if(j>=21&&(!compare||j>=31&&(limited||best.gap>=targetGap)))break;
  }
- if(!best)throw Error("Too few distinct colors. Widen the hue range");
+ if(!best&&fallback)return fallback;
+ if(!best)throw Error("Too few distinct colors. Try a smaller set or a wider hue range");
+ best.tone??=proofTone(planes,best.p);
  series.push(best);return best.p;
 }
-const picked=[];
+// Refine the actual selection across batches. Compare with *all* other frames,
+// including later ones. No edit may make the closest visible match worse.
+function balanceSelection(){
+ const items=refs.map(s=>{
+  const row=ref(s);
+  if(!row||!/^[A-Z]{49}$/.test(row.sig)||(row.colorMode!==undefined&&row.colorMode!=="auto"))
+   throw Error("Use unrestricted automatic palettes with a saved shape signature");
+  const p=parse(row.palette||"");
+  if(p.length!==10)throw Error("Use ten HEX values");
+  const planes=optics(design(row.id),row.id),key=pack(p);
+  banned.push(key);
+  return {row,p,key,planes,tone:proofTone(planes,p,48),recolored:false};
+ });
+ function nearest(item,tone){
+  return Math.min(...items.filter(t=>t!==item).map(t=>colorGap(tone,t.tone)));
+ }
+ for(const [i,item] of items.entries()){
+  if(!items.slice(0,i).some(t=>colorGap(item.tone,t.tone)<targetGap||distance(item.key,t.key)<.051))continue;
+  series.length=0;
+  for(const other of items)if(other!==item)series.push(other);
+  const p=palette(seed+"/"+i,item.planes,item.p.map(c=>lab(c)[0]),item.p);
+  if(p===item.p)continue;
+  const tone=proofTone(item.planes,p,48);
+  if(nearest(item,tone)<=nearest(item,item.tone))continue;
+  Object.assign(item,{p,tone,key:pack(p),recolored:true});
+ }
+ return items.map(item=>{
+  const gap=nearest(item,item.tone);
+  return {...item.row,palette:asHex(item.p),tone:item.key.toString("base64"),colorMode:"auto",
+   recolored:item.recolored,colorGap:+gap.toFixed(4),reviewColor:gap<reviewGap};
+ });
+}
+const picked=balance?balanceSelection():[];
 for(let i=0;i<8000&&picked.length<n;i++){
  const id=fixed?fixed.id:seed+"/"+i,d=design(id);
  const test=fixed?{sig:fixed.sig}:check(d);
@@ -532,8 +615,13 @@ for(let i=0;i<8000&&picked.length<n;i++){
  if(!/^[A-Z]{49}$/.test(test.sig))throw Error("Missing shape signature");
  const axis=Math.round(d.fields[0].t*180/Math.PI)%180;
  if(!fixed&&i<600&&picked.length<5&&picked.some(h=>Math.abs(axis-h.axis)<19||Math.abs(axis-h.axis)>161))continue;
- const p=palette(seed+"/"+picked.length);
- const row={id,axis,...test,palette:asHex(p),tone:pack(p).toString("base64")};
+ const locked=manual||(mode[1]==="same"&&series.length);
+ const p=palette(seed+"/"+picked.length,locked?null:optics(d,id),levels);
+ const row={id,axis,...test,palette:asHex(p),tone:pack(p).toString("base64"),colorMode:mode?colors:"locked"};
+ if(mode?.[1]==="auto"&&series.length>1){
+  const gap=series.at(-1).gap;
+  row.colorGap=+gap.toFixed(4); row.reviewColor=gap<reviewGap;
+ }
  picked.push(row);add(row.sig);
 }
 if(picked.length!==n)throw Error("Use a smaller batch or new seed");

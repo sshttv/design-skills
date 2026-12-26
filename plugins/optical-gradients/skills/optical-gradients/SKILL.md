@@ -2,10 +2,10 @@
 name: optical-gradients
 description: "Render original, text-free 4096 × 4096 PNGs only when the current request explicitly asks for the Optical Gradients style, optical-gradients, or a direct translation of the style name. Skip generic gradients, CSS, UI and photo edits."
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
-# Optical Gradients 1.5.0
+# Optical Gradients 1.6.0
 
 ## When to use this skill
 
@@ -15,7 +15,7 @@ A quotation, a negation, a comparison or a discussion about installing or mainta
 
 ## Check the renderer before generating
 
-Use only this release's bundled `scripts/map.cjs` for every new draft, proof and final. Before choosing compositions or colors, run `node "/absolute/path/to/scripts/map.cjs" --preflight .` in the writable working directory, substituting the actual path. Continue only after a real exit code of 0 and JSON with `"ready":true`, `"engine":"optical-gradients"` and `"version":"1.5.0"`. Never infer success from the presence of the skill, a Node version or an earlier chat. Skip this step for discussion or delivery of existing files.
+Use only this release's bundled `scripts/map.cjs` for every new draft, proof and final. Before choosing compositions or colors, run `node "/absolute/path/to/scripts/map.cjs" --preflight .` in the writable working directory, substituting the actual path. Continue only after a real exit code of 0 and JSON with `"ready":true`, `"engine":"optical-gradients"` and `"version":"1.6.0"`. Never infer success from the presence of the skill, a Node version or an earlier chat. Skip this step for discussion or delivery of existing files.
 
 **Stop if the command is unavailable, fails or returns a different result.** This also applies if the renderer fails later. Never substitute a custom script, WebGL, Canvas, SVG, Python, an image model or a hand-drawn approximation. Never present drafts as finals. State the observed blocker, which finals are missing, and one way to retry with the same renderer. For example, use a regular chat with code execution or run `node scripts/map.cjs --preflight .` from a writable unpacked skill folder with Node.js 22+. Retry only after fixing the cause. A different renderer requires a separate explicit request and its output must be labeled as a separate experiment.
 
@@ -46,6 +46,7 @@ Deliver one full-bleed 4096 × 4096 px PNG by default (4K, square, sRGB). Render
 2. Assign ten roles in generator order – deep shadow, two environmental colors, active midtone, two reflections, transition, lit field, light and glint. Apply them to whole fields. Let parts of a streak pick up a neighbor's color. Avoid a rainbow on every ray.
 3. In analogous palettes, separate the undertones of shadow, reflection and light. In contrasting palettes, mute one side and mediate the meeting with a transitional hue. A glint may be warm or cool. Keep chroma local to the midtones and ease it toward the brightest small patch. Check violets for neon fuchsia highlights or an overall washed-out lilac cast.
 4. Compare the shadow, active area, reflection, transition and light individually. Rebuild palettes that differ only in brightness, a few adjacent hex values or a single global hue shift. Judge transitions separately from preference for particular hues.
+5. Judge the series by the colors that cover the finished frames. Look across shadows, broad midtones and light. A different glint on the same dominant field rarely gives the set enough range. Prefer a change of undertone within each frame to a boost in saturation.
 
 ## Optical character
 
@@ -60,9 +61,17 @@ Use the bundled `scripts/map.cjs` with Node.js 22 or newer. No external packages
 - To constrain hues, pass OKLCH hue angles in degrees after `auto`. Give the active midtone first and optionally the illuminated side, as in `node map.cjs batch-B 12 new auto/210/95`. Use values from the brief. If the range is too narrow, explore the ten roles manually.
 - To compare shapes under one fresh palette, run `node map.cjs shapes 12 new same`. To use the third draft's palette on new compositions, run `node map.cjs shapes2 12 new "@batch-A/run.json#3"`.
 - To vary colors on the third composition while preserving target role lightness, run `node map.cjs hues 8 "@batch-A/run.json#3" auto`. Check the results in grayscale and adjust any tonal drift. To keep everything fixed, reuse the same reference for both arguments with count 1, or render the original reference directly. An old guide cannot recover a separate image model's render pixel for pixel. Use its PNG if the user asks for a close variation.
-- Arguments are a new directory, count from 1 to 24, geometry source, color source and an optional history file. A string of ten space-separated six-digit hex values can also supply a palette. Use the random key `new` for ordinary work. Reserve named seeds for controlled tests with known history.
+- Arguments are a new directory, count from 1 to 24, geometry source, color source and an optional history file. A string of ten space-separated six-digit hex values can also supply a palette. With fewer swatches, preserve the user's anchors in their intended roles and derive the remaining roles from the brief. If the user requires an exact limited set, repeat their colors across roles instead of inventing new ones. Use the random key `new` for ordinary work. Reserve named seeds for controlled tests with known history.
 - A fresh run checks signatures from past studies and `optical-signatures.json` in sibling directories. These keys only filter similar candidates. When moving to another workspace, pass the prior `history.json` as the fifth argument. Keep the selected run directory, one-based map index, `run.json` and matching PNG together. Look up the original index before reusing shape or color. The first final may have been draft six.
 - If history is unavailable, start fresh and state the limits of comparison. Never claim to have checked unseen work.
+
+## Check the selected series
+
+For an unrestricted series of 2–24 automatic palettes, balance the final selection once before rendering. Pass the actual sources in display order, including selections from different batches. For example, run `node map.cjs --balance selection "@batch-A/run.json#4" "@batch-A/run.json#2" "@batch-A/run.json#9" "@batch-A/run.json#6"`. Use the returned `@selection/run.json#1` through `#4` in that order. Keep the old recipes.
+
+The engine tests colors on each composition after blending. It keeps the first member of a close pair and looks for new colors for the later one, preserving its geometry, role lightness, blur and grain. A replacement is kept only if it improves the nearest color match against the full selection. Check entries marked `recolored` with `--proof`. If `reviewColor` remains true, compare the pair and try another candidate. For larger sets, review the whole set together with `--check`.
+
+Skip balancing when the user wants a specific palette, a hue range, a reproduction, grayscale or a style or geometry study. Respect requested similarities in all modes. For older recipes without a color mode, balance only if the colors are known to be unrestricted. Never recolor an approved image without a request.
 
 ## Render and review
 
@@ -70,8 +79,8 @@ Use the bundled `scripts/map.cjs` with Node.js 22 or newer. No external packages
 2. Add `--gray` for grayscale. Use the same reference in a style study. For example, `--blur 1.25` softens edges and `--grain 0.8` reduces texture. Both default to 1. The ranges are 0.5–2 and 0–3 respectively. Keep the same renderer version and recipe to preserve the geometry, palette and grain pattern. Use `node map.cjs --explain "@batch-A/run.json#3"` to inspect the parameters.
 3. Keep partially completed runs separate. After a successful retry, render only missing finals from their original recipes and verify the complete set before packaging.
 4. Run `node map.cjs --check a.png b.png` with previous images first and new work last. Confirm both dimensions are 4096 for each final. Re-render if necessary. This check accepts opaque square 8-bit RGB or RGBA non-interlaced PNGs up to 6144 px. Inspect other formats manually.
-5. `review` flags similar large shapes on a 7 × 7 grid including rotations and reflections. `reviewColor` compares color by lightness bands among the supplied PNGs. Review flagged pairs visually. Ignore intentional matches on locked features.
-6. Compare silhouettes in a small contrast-normalized grayscale sheet. Check temperature, transitions and glint distribution in color. Inspect edges, grain and smoothness at 100%. If a feature repeats unintentionally, regenerate just that feature and recheck.
+5. `review` flags similar large shapes on a 7 × 7 grid including rotations and reflections. `reviewColor` flags close color matches in the actual PNGs. `closestPalette` and `colorGap` compare hue and chroma across eight equal-area lightness bands and the image overall. `closestColor` and `toneGap` retain the earlier comparison including lightness. Review flagged pairs visually. Ignore intentional matches on locked features.
+6. Compare silhouettes in grayscale proofs side by side. For a sheet, arrange the outputs of `--proof ... --gray` in the same order as the color images using the host’s layout tools. Keep their source files unmodified. Check temperature, transitions and glint distribution in color. Inspect edges, grain and smoothness at 100%. If a feature repeats unintentionally, regenerate just that feature and recheck.
 
 ## Deliver the files
 
