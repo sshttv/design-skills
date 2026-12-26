@@ -1,7 +1,7 @@
 const fs=require("node:fs"), z=require("node:zlib"), path=require("node:path");
 const [out,count="1",source="new",colors="auto",prior]=process.argv.slice(2);
 const n=Number(count);
-if(out!=="--check"&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
+if(!["--check","--render","--proof","--explain"].includes(out)&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
 const parse=s=>s.trim().split(/[ ,]+/).map(h=>{
  if(!/^#?[\da-f]{6}$/i.test(h))throw Error("Use RRGGBB");
  return h.replace("#","").match(/../g).map(x=>parseInt(x,16));
@@ -76,7 +76,7 @@ function readGrid(file){
   const g=samples.slice(Math.floor(i*samples.length/8),Math.floor((i+1)*samples.length/8));
   return [0,1,2].map(j=>Math.round((j?128:0)+255*g.reduce((t,c)=>t+c[j],0)/g.length));
  }).flat());
- return {grid:a.map((v,i)=>v/num[i]),tone};
+ return {width:w,height:h,grid:a.map((v,i)=>v/num[i]),tone};
 }
 if(out==="--check"){
  const files=process.argv.slice(3);
@@ -84,11 +84,11 @@ if(out==="--check"){
  const entries=old.map(s=>views(norm([...s].map(c=>c.charCodeAt(0)))));
  const seen=[];
  for(let f of files){
-  const {grid,tone}=readGrid(f),v=norm(grid);let score=-1,nearest=0;
+  const {grid,tone,width,height}=readGrid(f),v=norm(grid);let score=-1,nearest=0;
   entries.forEach((group,i)=>{for(let y of group){const c=Math.abs(corr(v,y));if(c>score){score=c;nearest=i+1}}});
   const delta=seen.map(c=>distance(c,tone)),min=Math.min(...delta);
   const closest=nearest<=old.length?"study-"+nearest:path.basename(files[nearest-old.length-1]);
-  console.log(JSON.stringify({file:path.basename(f),closest,nearest,score:+score.toFixed(3),review:score>.74,closestColor:seen.length?path.basename(files[delta.indexOf(min)]):null,toneGap:+min.toFixed(3),reviewColor:min<.035}));
+  console.log(JSON.stringify({file:path.basename(f),width,height,closest,nearest,score:+score.toFixed(3),review:score>.74,closestColor:seen.length?path.basename(files[delta.indexOf(min)]):null,toneGap:+min.toFixed(3),reviewColor:min<.035}));
   seen.push(tone);
   entries.push(views(v));
  }
@@ -181,11 +181,15 @@ function png(rgb,N){
   return Buffer.concat([word(b.length),bytes,word(~c)]);
  }
  const lines=Buffer.alloc(N*(N*3+1));
- for(let i=0;i<N;i++)rgb.copy(lines,i*(N*3+1)+1,i*N*3,(i+1)*N*3);
- return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",Buffer.concat([word(N),word(N),Buffer.from([8,2,0,0,0])])),chunk("IDAT",z.deflateSync(lines)),chunk("IEND",Buffer.alloc(0))]);
+ for(let i=0;i<N;i++){
+  const row=i*(N*3+1),p=i*N*3;
+  if(N<1024){rgb.copy(lines,row+1,p,p+N*3);continue}
+  lines[row]=1;
+  for(let k=0;k<N*3;k++)lines[row+1+k]=rgb[p+k]-(k<3?0:rgb[p+k-3]);
+ }
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",Buffer.concat([word(N),word(N),Buffer.from([8,2,0,0,0])])),chunk("sRGB",Buffer.from([0])),chunk("IDAT",z.deflateSync(lines)),chunk("IEND",Buffer.alloc(0))]);
 }
 // History contains comparison keys only. Reuse requires an explicit run reference.
-if(fs.existsSync(out))throw Error("Choose a fresh output directory");
 const json=f=>JSON.parse(fs.readFileSync(f,"utf8"));
 function ref(s){
  if(!s.startsWith("@"))return;
@@ -196,6 +200,116 @@ function ref(s){
  if(!row.palette&&typeof data.colors==="string"&&data.colors.trim().split(/[ ,]+/).length===10)row.palette=data.colors;
  return row;
 }
+// Optical pass. Project each pixel directly onto the original planes and their local rays.
+// The draft PNG is never opened. Axes, offsets and widths are in units of one canvas side.
+function optics(d,id){
+ const rng=random("lens/"+id),planes=[];
+ for(const layer of d.layers){
+  const [x,y,u,v,l,w,c,alpha,h,taper,bend,left,right]=layer;
+  const bright=c>=7;
+  planes.push([...layer,.022]);
+  if(c===1&&w>.4)continue;
+  const groups=Math.floor(rng(1,4))+(bright?1:0);
+  for(let g=0;g<groups;g++){
+   const across=rng(-.92,.92)*w,along=rng(-.56,.56)*l;
+   const drift=rng(-.18,.18)+.38*across;
+   const n=Math.floor(rng(3,7)),span=rng(.25,.61)*l+.072;
+   const lift=rng()<(bright ? .72 : .56);
+   for(let i=0;i<n;i++){
+    const z=rng(),p=along+rng(-.5,.5)*span,q=across+rng(-1,1)*Math.min(.065,.39*w);
+    const t=Math.atan2(v,u)+drift+rng(-.052,.052);
+    const width=.0045+(.013+Math.min(.042,w*.33))*z*z;
+    const tone=lift ? (bright?9:c===0?2:rng()<.35?5:4) : (bright?rng()<.5?3:6:c<4?0:1);
+    const a=alpha*rng(.088,.32)*(bright?1.13:1);
+    const s=rng(.5,1.4);
+    planes.push([x+p*u-q*v,y+p*v+q*u,Math.cos(t),Math.sin(t),span*rng(.46,1.35),width,tone,a,s,
+     rng(-.70,.70),rng(-.32,.32),rng(.25,1.36),rng(.26,1.9),rng(.007,.018)]);
+   }
+  }
+ }
+ return planes;
+}
+function render(planes,pal,id,N,focus,grain){
+ const pixels=Buffer.alloc(N*N*3);
+ const rng=random("grain/"+id);
+
+ // Composite in floating point, row by row. Cull each ray by its projected support.
+ const row=new Float64Array(N*3);
+ const rays=planes.map(([a,b,u,v,l,w,c,alpha,h,taper,bend,left,right,blur])=>{
+  const edge=(h*Math.max(left,right)+blur/w)*focus;
+  const P=Math.min(1.38,1+edge),Q=w*((1+edge)*(1+P*Math.abs(taper))+Math.abs(bend)*P*P);
+  return {a,b,u,v,l,w,alpha,h,taper,bend,left,right,blur,color:pal[c],P,Q,
+   dy:Math.abs(v)*l*P+Math.abs(u)*Q,dx:Math.abs(u)*l*P+Math.abs(v)*Q};
+ });
+ for(let iy=0;iy<N;iy++){
+  const y=(iy+.5)/N;
+  for(let j=0;j<row.length;j+=3){row[j]=pal[0][0];row[j+1]=pal[0][1];row[j+2]=pal[0][2]}
+  for(const {a,b,u,v,l,w,alpha,h,taper,bend,left,right,blur,color,P,Q,dy,dx} of rays){
+   const Y=y-b;
+   if(Math.abs(Y)>dy)continue;
+   let lo=a-dx,hi=a+dx;
+   if(Math.abs(v)>.001){
+    const mid=a+Y*u/v,half=Q/Math.abs(v);
+    lo=Math.max(lo,mid-half);hi=Math.min(hi,mid+half);
+   }
+   const end=Math.min(N,Math.ceil(hi*N)),soft=blur/w;
+   for(let ix=Math.max(0,Math.floor(lo*N));ix<end;ix++){
+    const X=(ix+.5)/N-a,p=(X*u+Y*v)/l;
+    if(Math.abs(p)>=P)continue;
+    const q=(Y*u-X*v)/w-bend*p*p,r=q/Math.max(.18,1+p*taper);
+    const edge=focus*(h*(left+(right-left)*ease(.5+q))+soft);
+    const rho=Math.sqrt(p*p+r*r);
+    if(rho>=1+edge)continue;
+    const f=alpha*ease(.5+.5*(1-rho)/edge)*ease((1.38-Math.abs(p))/.62);
+    const k=ix*3;
+    row[k]+=(color[0]-row[k])*f;
+    row[k+1]+=(color[1]-row[k+1])*f;
+    row[k+2]+=(color[2]-row[k+2])*f;
+   }
+  }
+  for(let i=0;i<row.length;i+=3){
+   const noise=grain*3.7*(rng()+rng()-1);
+   for(let j=i;j<i+3;j++)pixels[iy*N*3+j]=Math.max(0,Math.min(255,row[j]+noise+.5));
+  }
+ }
+ return pixels;
+}
+const neutral=[25,58,78,79,144,127,118,171,206,237].map(v=>[v,v,v]);
+if(["--render","--proof","--explain"].includes(out)){
+ const item=ref(count);
+ if(!item)throw Error("Use @path/run.json#N");
+ const pal=parse(item.palette||"");
+ if(pal.length!==10)throw Error("Use ten HEX values");
+ const d=design(item.id),planes=optics(d,item.id);
+ if(out==="--explain"){
+  const grid=raster(d,28,neutral);
+  let peak=0,dark=0,light=0;
+  for(let k=0;k<grid.length;k+=3){const g=grid[k];peak+=g>174;dark+=g<63;light+=g>123}
+  const roles=pal.map(c=>{const [L,a,b]=lab(c);return {hex:asHex([c]),L,C:Math.hypot(a,b),h:(Math.atan2(b,a)*180/Math.PI+360)%360}});
+  console.log(JSON.stringify({id:item.id,fields:d.fields,planes:d.layers.length,rays:planes.length-d.layers.length,
+   peak,dark,light,similar:item.similar,sym:item.sym,roles}));
+  process.exit(0);
+ }
+ const opts=process.argv.slice(5),gray=opts.includes("--gray");
+ const get=(flag,min,max)=>{
+  const i=opts.indexOf(flag),x=i<0?1:Number(opts[i+1]);
+  if(!Number.isFinite(x)||x<min||x>max)throw Error(flag+" out of range");
+  return x;
+ };
+ const focus=get("--blur",.5,2),grain=get("--grain",0,3);
+ for(let i=0;i<opts.length;i++){
+  if(opts[i]==="--gray")continue;
+  if(!["--blur","--grain"].includes(opts[i++]))throw Error("Unknown render option");
+ }
+ if(!/\.png$/i.test(source)||fs.existsSync(source))throw Error("Choose a new .png file");
+ const N=out==="--render"?4096:512;
+ const col=gray?pal.map(c=>{const g=.213*c[0]+.715*c[1]+.072*c[2];return [g,g,g]}):pal;
+ const bytes=png(render(planes,col,item.id,N,focus,grain),N);
+ fs.writeFileSync(source,bytes,{flag:"wx"});
+ console.log(JSON.stringify({file:path.basename(source),id:item.id,width:N,height:N,gray,focus,grain}));
+ process.exit(0);
+}
+if(fs.existsSync(out))throw Error("Choose a fresh output directory");
 const fixed=ref(source),from=ref(colors),mode=colors.match(/^(auto|same)(?:\/(\d{1,3})(?:\/(\d{1,3}))?)?$/);
 const manual=mode?null:parse(from?from.palette||"":colors);
 if(manual&&manual.length!==10)throw Error("Use ten HEX values in role order");
@@ -224,7 +338,7 @@ function add(s){
  used.add(s); bank.push(...views(norm([...s].map(c=>c.charCodeAt(0)))));
 }
 old.concat(past.map(h=>h.sig)).forEach(add);
-const base=[25,58,78,79,144,127,118,171,206,237].map(v=>[v,v,v]);
+const base=neutral;
 const banned=("SHd5c3B4nWx+jmuAsm6Gz3uO VpCBhp2RpZ6Tl52Us5mV3IWU Q4ZxcY9bh5BkgJZxjJl3zoyN W35tlHhwsHpvonZ2wnZ6432E ZY+LjpSXsY6fnJCdwIig5n+U UXWBeXKFlnCQj3SRpXKU2nuW RIx5ZpyCg5+DhJ+IlpyLyouS VXx5fnx4pHt9pH6Br4CD3IGJ QX9sdHtYi3tagnxemXxe0Xx9 V3p5iXZ8o3Z8komMo5GR04eS UYZwdI5wlJJ4i5Z9oZd90o6H PH12YnlwjnB0e3F7lW9/vXCQ On5udnZmqWtvpXSAwH+O7YCW hZ+Or6GYxpiQtp+dxpGc7ISO P3d8gWiEqGaEpWSRwGuZ5X6Y T4d7hYqFsX94pY6NvIyR6YKM S3h0jG5uuWhzqmiA0GmG83uP SoaAhIeQsHyNmo2ZtY+g64CV Q415fKiFmZuJlKeOqqWU54WT Ynl5onR9wHR+tnaLznqT8YOL R355fJSJnYyFk5yVppub4oST PYBwdH5cmntdmYByuYF77YGR VH2GkHaXrnKZq3udxX6h7X6Y SXp3iXF1sW95oImDuJaP64SP PXtueHdasGtllWl+vGmX8nqe SZV9oKaYxZaVraKWyJSW9YCN OoRkeo5HuIxbiZxUrbB46IaP").split(" ").concat(past.map(x=>x.tone).filter(Boolean)).map(x=>Buffer.from(x,"base64"));
 const series=[];
 function scheme(r){

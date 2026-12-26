@@ -41,7 +41,31 @@ try {
   const d = maps('layouts', '3', 'new', '@control/run.json#1');
   assert.ok(d.picked.every(x => x.palette === a.picked[0].palette));
   assert.equal(unique(d, 'sig'), 3);
-  console.log('OK – reproducible maps, PNG checks, history, unique outputs, color and layout controls');
+  assert.match(text, /4096 × 4096/);
+  const id = '@control/run.json#1';
+  const details = maps('--explain', id);
+  assert.equal(details.roles.length, 10);
+  assert.equal(details.roles.map(v => v.hex).join(' '), a.picked[0].palette);
+  assert.ok(details.fields.length >= 3 && details.fields.length <= 5);
+  assert.ok(details.rays > 0);
+  assert.ok(details.peak >= 22 && details.peak <= 205);
+  // The PNGs do not supply any pixels to the final render.
+  images.forEach(file => fs.unlinkSync(path.join(dir, file)));
+  const proof = maps('--proof', id, 'proof.png', '--gray', '--grain', '0', '--blur', '1.2');
+  assert.equal(proof.width, 512);
+  assert.equal(proof.gray, true);
+  assert.equal(proof.grain, 0);
+  assert.throws(() => run('--render', id, 'proof.png'), /new .png/);
+  assert.throws(() => run('--proof', id, 'bad.png', '--blur', '-1'), /out of range/);
+  assert.throws(() => run('--render', '@control/run.json#17', 'bad.png'), /Missing geometry/);
+  const final = maps('--render', id, 'final.png');
+  const decoded = maps('--check', 'final.png');
+  assert.equal(final.id, a.picked[0].id);
+  assert.deepEqual([decoded.width,decoded.height], [4096,4096]);
+  const bytes = fs.readFileSync(path.join(dir, 'final.png'));
+  assert.deepEqual([...bytes.subarray(24,29)], [8,2,0,0,0]);
+  assert.equal(bytes.subarray(-8,-4).toString(), 'IEND');
+  console.log('OK – drafts, history, unique layouts and colors, style controls and native 4096 × 4096 PNG from run.json');
 } finally {
   fs.rmSync(dir, {recursive: true, force: true});
 }

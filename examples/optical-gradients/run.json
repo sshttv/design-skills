@@ -1,0 +1,28 @@
+{
+  "seed": "arc-12",
+  "picked": [
+    {
+      "id": "arc-12/75",
+      "axis": 170,
+      "sig": "LLNRNMHLOKKQKFJJGEOQHHHHDIULHHHGFRRHHHHHNOHHHHIIJ",
+      "similar": 0.617,
+      "sym": 0.529,
+      "palette": "343453 3c5082 3c67a1 2d93db 2cc0e6 b0b3e8 7fa382 b5b177 d2c894 ece6ca",
+      "tone": "V4Nzo3Fgv2drrXOJv3uT63+K"
+    },
+    {
+      "id": "arc-12/75",
+      "axis": 170,
+      "sig": "LLNRNMHLOKKQKFJJGEOQHHHHDIULHHHGFRRHHHHHNOHHHHIIJ",
+      "palette": "443426 794033 974d4a d1685f e48dc4 eea38d c08b63 d2a74d e3c288 f8e1c6",
+      "tone": "VoSHo5+Pv552rYySv4Oe64SL"
+    },
+    {
+      "id": "arc-12/75",
+      "axis": 170,
+      "sig": "LLNRNMHLOKKQKFJJGEOQHHHHDIULHHHGFRRHHHHHNOHHHHIIJ",
+      "palette": "2a3d32 1c613d 287563 32a185 31c2d6 83cc96 a49777 da9e7f f3b79d fedecd",
+      "tone": "V3mDo2WEv2VxrYCMv46Q64eI"
+    }
+  ]
+}

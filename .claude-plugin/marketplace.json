@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "optical-gradients",
-      "description": "Create original square gradients with directional blur, fine grain and generative color palettes.",
+      "description": "Render 4096 × 4096 PNGs with original geometry, directional blur, fine grain and generative palettes.",
       "source": "./plugins/optical-gradients"
     }
   ]
