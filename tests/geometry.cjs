@@ -8,7 +8,8 @@ const read=f=>fs.readFileSync(path.join(work,f)), recipe=f=>JSON.parse(read(f+'/
 const pick=(folder,count,...refs)=>run('--select',folder,''+count,...refs);
 const testPal='0c1f35 083c57 075175 077c9f 1ab1c1 9baccb 15938c 70c072 a6e6b3 d4f0d6';
 try{
- assert.equal(run('--preflight','.').version,'1.7.0');
+ const ready=run('--preflight','.');
+ assert.equal(ready.engine,'optical-gradients');assert.equal(ready.ready,true);
  const inputs=run('pool','12','geometry-regression-17',testPal);
  const first=pick('one',4,'pool/run.json');
  assert(first.exact);assert.equal(first.examined,495);

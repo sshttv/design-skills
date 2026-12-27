@@ -1,0 +1,58 @@
+name: Optical Gradients
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'release/optical-gradients/v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: optical-gradients-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Check release policy
+        run: python3 -B tests/release.py
+      - id: package
+        name: Assemble the installable ZIP
+        run: python3 -B tools/optical_ci.py test
+      - name: Test the actual ZIP
+        run: |
+          unzip -q downloads/optical-gradients.zip -d "$RUNNER_TEMP/package"
+          for test in geometry palettes smoke; do
+            node "tests/$test.cjs" "$RUNNER_TEMP/package/optical-gradients"
+          done
+
+  publish:
+    if: github.repository == 'sshttv/design-skills' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/optical-gradients/v')
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+      - name: Rebuild the tested package and publish the tagged version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_DIGEST: ${{ needs.verify.outputs.digest }}
+        run: python3 -B tools/optical_ci.py publish
