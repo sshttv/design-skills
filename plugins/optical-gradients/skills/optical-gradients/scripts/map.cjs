@@ -5,7 +5,7 @@ if(balance&&(refs.length<2||refs.length>24))throw Error("Use --balance OUT @run.
 const [out,count="1",source="new",colors="auto",prior]=balance?[args[1],refs.length]:args;
 const n=Number(count);
 if(balance&&(!out||out.startsWith("--")))throw Error("Use a fresh output directory");
-if(!["--preflight","--deliver","--check","--render","--proof","--explain"].includes(out)&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
+if(!["--select","--preflight","--deliver","--check","--render","--proof","--explain"].includes(out)&&(!out||!Number.isInteger(n)||n<1||n>24)) throw Error("node map.cjs OUT 1..24 [new|seed|@run.json#N] [auto|same|10 HEX|@run.json#N] [history.json]");
 const parse=s=>s.trim().split(/[ ,]+/).map(h=>{
  if(!/^#?[\da-f]{6}$/i.test(h))throw Error("Use RRGGBB");
  return h.replace("#","").match(/../g).map(x=>parseInt(x,16));
@@ -407,6 +407,281 @@ function render(planes,pal,id,N,focus,grain){
 const neutral=[25,58,78,79,144,127,118,171,206,237].map(v=>[v,v,v]);
 // Test the real optical pass and a PNG round trip in the intended output folder.
 // No drafts, recipes, history, or persistent readiness flags are created.
+// Geometry decisions use a common neutral exposure after the optical pass.
+// Only wide shadow masks can be adjusted. Optical rays have their own locations,
+// so their position, angular spread, defocus and final grain stay bit-exact.
+function shadowMasks(planes) {
+ const ids=[];
+ for(let i=0;i<planes.length;i++){
+  const p=planes[i];
+  if(p[6]===0 && p[5]>=.09 && p[13]===.022)ids.push(i);
+ }
+ return ids;
+}
+function applyMasks(planes,edits){
+ if(!edits?.length)return planes;
+ const changed=planes.slice(),allowed=new Set(shadowMasks(planes));
+ for(const {index,width,opacity,length,along,taper} of edits){
+  if(!allowed.delete(index)||![width,opacity,length,along,taper].every(Number.isFinite)||
+     width<.4||width>1||opacity<.4||opacity>1||length<.65||length>1||Math.abs(along)>.4||Math.abs(taper)>.9)
+    throw Error("Invalid shadow adjustment");
+  const p=changed[index]=planes[index].slice();
+  p[0]+=p[2]*p[4]*along; p[1]+=p[3]*p[4]*along;
+  p[4]*=length;p[5]*=width;p[7]*=opacity;p[9]=taper;
+ }
+ return changed;
+}
+function recipePlanes(row,d=design(row.id)){
+ return applyMasks(optics(d,row.id),row.shadows);
+}
+function exposure(planes){
+ const n=84,buf=render(planes,neutral,"layout",n,1,0),y=new Float64Array(n*n);
+ for(let i=0;i<y.length;i++)y[i]=buf[i*3];
+ return y;
+}
+function pooled(y,n){
+ const m=Math.sqrt(y.length),a=new Float64Array(n*n);
+ for(let i=0;i<y.length;i++)a[Math.floor(i/m*n/m)*n+Math.floor((i%m)*n/m)]+=y[i];
+ return Array.from(a,x=>x*(n/m)**2);
+}
+// A directional histogram measures what remains visible, not the angle used
+// to seed a composition. Interpolate cyclically across the 0/180 seam.
+function layout(y){
+ const grid=norm(pooled(y,7)),small=pooled(y,28),hist=Array(12).fill(0);
+ let sum=0,cx=0,cy=0,mass=0,edge=0,total=0;
+ for(let i=0;i<small.length;i++){
+  const x=i%28,r=Math.floor(i/28),v=small[i],lift=Math.max(0,v-127);
+  cx+=lift*(x+.5);cy+=lift*(r+.5);mass+=lift;
+  if(!x||x===27||!r||r===27)continue;
+  const a=small[i+1]-small[i-1],b=small[i+28]-small[i-28],g=Math.hypot(a,b);
+  const k=(Math.atan2(b,a)*12/Math.PI+18)%12,j=Math.floor(k);
+  hist[j]+=g*(1-(k-j));hist[(j+1)%12]+=g*(k-j);sum+=g;
+  if(g>14)edge++;total++;
+ }
+ return {grid,views:views(grid),hist:hist.map(h=>h/(sum||1)),
+         x:mass?cx/(mass*28):.5,y:mass?cy/(mass*28):.5,detail:edge/total};
+}
+// Compare a real exposure to one with ONLY the broad shadow masks lifted.
+// A dark background doesn't count as blocked light.
+function obstruction(y,open) {
+ let loss=0,light=0,dark=0,glint=0,deep=0,m=0,sq=0,black=0;
+ const n=Math.sqrt(y.length);
+ for(let i=0;i<y.length;i++){
+  const c=y[i],a=open[i],x=(i%n+.5)/n-.5,b=(Math.floor(i/n)+.5)/n-.5;
+  const center=1.4-1.8*(x*x+b*b),weight=center*ease((a-100)/76);
+  light+=weight;loss+=weight*clamp((a-c)/110);
+  dark+=ease((76-c)/26);deep+=ease((66-c)/24);
+  glint+=ease((c-138)/54);black+=center*ease((76-c)/26)*ease((a-c-10)/40);
+  m+=c;sq+=c*c;
+ }
+ const k=y.length;
+ return {occlusion:loss/Math.max(light,.08*k),dark:dark/k,deep:deep/k,masked:black/k,
+         glint:glint/k,contrast:Math.sqrt(Math.max(0,sq/k-(m/k)**2))};
+}
+function reveal(planes) {
+ const ids=shadowMasks(planes),clear=planes.slice();
+ for(const i of ids){clear[i]=planes[i].slice();clear[i][7]=0}
+ const y=exposure(planes),open=ids.length?exposure(clear):y;
+ const before=obstruction(y,open);
+ return {y,before,open,ids};
+}
+// Find where an occluder hides light, not just where the image is dark.
+// Use the location to pull its nearer end back, rather than globally lifting blacks.
+function relieveShadow(row){
+ const planes=recipePlanes(row),{ids,y,open,before}=reveal(planes);
+ const original={planes,shadows:row.shadows,y,before,after:before};
+ const weight=.6*before.occlusion+.4*before.masked;
+ if(row.shadows||!ids.length||weight<=.255||before.deep<(before.occlusion > .4 ? .09 : .12))return original;
+ const impacts=ids.map(index=>{
+  const test=planes.slice(),p=planes[index];
+  test[index]=p.slice();test[index][7]=0;
+  const without=exposure(test),n=Math.sqrt(y.length);
+  let impact=0,pos=0;
+  for(let i=0;i<y.length;i++){
+   const x=(i%n+.5)/n-p[0],b=(Math.floor(i/n)+.5)/n-p[1];
+   const gain=Math.max(0,without[i]-y[i])*(.12+ease((open[i]-95)/75));
+   impact+=gain;pos+=gain*(x*p[2]+b*p[3])/p[4];
+  }
+  return {index,impact,pos:pos/(impact||1)};
+ }).sort((a,b)=>b.impact-a.impact);
+ const goal=.22-.05*clamp((weight-.255)/.2);
+ let best=original,cost=weight-goal;
+ for(const level of [.28,.55,.8,1]) {
+  const edits=[];
+  for(const {index,impact,pos} of impacts){
+   const p=planes[index],relative=impact/(impacts[0].impact||1);
+   if(relative<.06)continue;
+   const amount=level*Math.sqrt(relative),sign=pos>0?1:-1;
+   const retreat=clamp(2*Math.abs(pos))*amount;
+   edits.push({index,width:1-.48*amount,opacity:1-.47*amount,
+    along:-sign*.25*retreat,length:1-.13*retreat,
+    taper:Math.max(-.85,Math.min(.85,p[9]-.45*sign*retreat))});
+  }
+  if(!edits.length)break;
+  const trial=applyMasks(planes,edits),image=exposure(trial),after=obstruction(image,open);
+  if(after.contrast<.80*before.contrast||after.deep<Math.max(.055,.29*before.deep)||
+     after.glint<before.glint-.003||after.occlusion>=before.occlusion)continue;
+  const remaining=.6*after.occlusion+.4*after.masked;
+  const loss=Math.abs(remaining-goal)+.012*level+.15*Math.max(0,.92-after.contrast/before.contrast);
+  if(loss<cost){best={planes:trial,shadows:edits,y:image,before,after};cost=loss}
+ }
+ return best;
+}
+function compareLayouts(a,b) {
+ const shape=Math.max(...a.views.map(view=>Math.abs(corr(view,b.grid))));
+ const direction=a.hist.reduce((s,v,i)=>s+Math.min(v,b.hist[i]),0);
+ const location=clamp(1-1.8*Math.hypot(a.x-b.x,a.y-b.y));
+ return {shape,direction,location};
+}
+const roundLayout=x=>JSON.parse(JSON.stringify(x,(_,v)=>typeof v==="number"?+v.toFixed(5):v));
+// A large flat wedge can be dissimilar to every other frame. Require some
+// texture from the light itself as well as contrast along a dark boundary.
+function lightStructure(y) {
+ const n=Math.sqrt(y.length);
+ let light=0,mid=0,sum=0;
+ for(let j=1;j<n-1;j++)for(let i=1;i<n-1;i++){
+  const k=j*n+i,g=Math.hypot(y[k+1]-y[k-1],y[k+n]-y[k-n]);
+  sum+=g;
+  if(y[k]>132)light+=g;
+  else if(y[k]>72)mid+=g;
+ }
+ return {density:sum/(10*(n-2)**2),light:light/(sum||1),mid:mid/(sum||1)};
+}
+function analyzeCandidate(row,locked) {
+ if(!row||typeof row.id!=="string"||!/^.{1,160}\/\d+$/.test(row.id)||!/^[A-Z]{49}$/.test(row.sig))throw Error("Expected a generated recipe");
+ const pal=parse(row.palette||"");
+ if(pal.length!==10)throw Error("Expected ten color roles");
+ let rec;
+ if(locked){
+  const planes=recipePlanes(row),{y,before}=reveal(planes);
+  rec={y,planes,before,after:before,shadows:row.shadows};
+ }else rec=relieveShadow(row);
+ const form=layout(rec.y),m=rec.after;
+ // A lone streak or very little local structure is a weak way to earn variety.
+ const line=lightStructure(rec.y);
+ const quality=.85*Math.max(0,.66-form.detail)+1.2*Math.max(0,Math.max(...form.hist)-.26)
+  +1.1*Math.max(0,1.05-line.density)+1.1*Math.max(0,.32-line.light)+.5*Math.max(0,.38-line.mid)
+  +1.5*Math.max(0,.09-m.glint)+.95*Math.max(0,m.masked-.21)+Math.max(0,.06-m.deep);
+ return {row,form,quality,shadows:rec.shadows,before:rec.before,after:m};
+}
+function chooseLayouts(sourceRows,previous,count) {
+ const taken=new Set(previous.map(x=>x.id)),rows=[];
+ for(const row of sourceRows)if(!taken.has(row.id)){rows.push(row);taken.add(row.id)}
+ if(count>rows.length)throw Error("Not enough distinct layouts for this selection");
+ const all=[...rows.map(row=>analyzeCandidate(row,false)),...previous.map(row=>analyzeCandidate(row,true))];
+ // Score neutral optical structure only. Hue, chroma and palette locks cannot
+ // change the ranking, even across groups selected with --against.
+ const pairs=all.map((a,i)=>all.map((b,j)=>i===j?null:compareLayouts(a.form,b.form)));
+ const n=rows.length,prior=previous.map((_,i)=>n+i);
+ function grade(set,report=false){
+  let weak=0,worst=0,avg=0,axis=0,peak=0,location=0,quality=0,total=0,
+      pastWorst=0,pastAxis=0,pastAvg=0,pastDir=0;
+  for(let i=0;i<set.length;i++){
+   const k=set[i];quality+=all[k].quality;weak=Math.max(weak,all[k].quality);
+   for(let j=0;j<i;j++){
+    const p=pairs[k][set[j]];
+    worst=Math.max(worst,p.shape);avg+=p.shape;axis+=p.direction;
+    peak=Math.max(peak,p.direction);location+=p.location;total++;
+   }
+   for(const j of prior){
+    const p=pairs[k][j];pastWorst=Math.max(pastWorst,p.shape);pastAxis=Math.max(pastAxis,p.direction);
+    pastAvg+=p.shape;pastDir+=p.direction;
+   }
+  }
+  quality/=set.length;
+  const denom=total||1;
+  avg/=denom;axis/=denom;location/=denom;
+  const cross=prior.length?(.14*pastWorst+.07*pastAxis+
+    .12*(pastAvg+pastDir)/(prior.length*set.length)+1.8*Math.max(0,pastWorst-.66)):0;
+  const loss=.28*worst+.15*avg+.24*axis+.14*peak+.06*location+.62*quality+1.14*Math.max(0,weak-.205)+cross+
+    1.8*Math.max(0,worst-.62)+.45*Math.max(0,peak-.80);
+  if(!report)return loss;
+  return roundLayout({worstShape:worst,meanShape:avg,meanDirection:axis,worstDirection:peak,
+    priorShape:prior.length?pastWorst:null,loss});
+ }
+ const range=rows.map((_,i)=>i);
+ let best,loss=Infinity,examined=0;
+ const consider=set=>{const q=grade(set);examined++;if(q<loss){loss=q;best=set.slice()}};
+ let combinations=1;
+ for(let j=1;j<=Math.min(count,n-count);j++)combinations=combinations*(n-j+1)/j;
+ const exact=combinations<=(count<=4?3500000:80000);
+ if(exact){
+  const pick=[];
+  function search(start){
+   if(pick.length===count){consider(pick);return}
+   for(let j=start;j<=n-count+pick.length;j++){pick.push(j);search(j+1);pick.pop()}
+  }
+  search(0);
+ }else{
+  // Deterministic multi-start for large sets. Improve by swapping single entries.
+  for(const i of range.slice(0,16)){
+   let set=[i];
+   while(set.length<count){
+    const choices=range.filter(j=>!set.includes(j)).map(j=>({j,loss:grade([...set,j])}));
+    set.push(choices.sort((a,b)=>a.loss-b.loss)[0].j);examined+=choices.length;
+   }
+   consider(set);
+  }
+  for(let pass=0;pass<10;pass++){
+   const base=best.slice(),prev=loss;
+   for(let i=0;i<count;i++)for(const j of range)if(!base.includes(j)){
+    const set=base.slice();set[i]=j;consider(set);
+   }
+   if(prev===loss)break;
+  }
+ }
+ best.sort((a,b)=>a-b);
+ // Color diagnostics start only after geometry and local shadow masks are final.
+ const metrics=grade(best,true),tones=new Map();
+ for(const i of [...best,...prior]){
+  const t=all[i],row={...t.row,shadows:t.shadows};
+  tones.set(i,proofTone(recipePlanes(row),parse(row.palette),48));
+ }
+ let nearest=Infinity;
+ const picked=best.map(i=>{
+  const t=all[i],row={...t.row},others=[...best,...prior].filter(j=>j!==i);
+  if(t.shadows?.length)row.shadows=t.shadows;
+  delete row.colorGap;delete row.reviewColor;
+  if(others.length){
+   const gap=Math.min(...others.map(j=>colorGap(tones.get(i),tones.get(j))));
+   nearest=Math.min(nearest,gap);
+   if(row.colorMode==="auto"){
+    row.colorGap=+gap.toFixed(4);row.reviewColor=gap<reviewGap;
+   }
+  }
+  return row;
+ });
+ metrics.minColorGap=Number.isFinite(nearest)?+nearest.toFixed(5):null;
+ const decisions=best.map(i=>{
+  const t=all[i];
+  return roundLayout({id:t.row.id,candidate:i+1,adjusted:!!t.shadows?.length,
+   before:t.before,after:t.after,detail:t.form.detail,dominantBin:t.form.hist.indexOf(Math.max(...t.form.hist))});
+ });
+ return {picked,selection:{candidates:n,prior:previous.length,exact,examined,metrics,decisions}};
+}
+function selectSeries(){
+ const [folder,size,...inputs]=args.slice(1),k=Number(size),at=inputs.indexOf("--against");
+ if(!folder||!Number.isInteger(k)||k<1||k>24||!inputs.length||at===0||at===inputs.length-1&&at>=0)
+  throw Error("Use --select OUT COUNT run.json ... [--against prior.json ...]");
+ if(fs.existsSync(folder))throw Error("Choose a fresh output directory");
+ const read=files=>files.flatMap(f=>{
+  const doc=json(f);
+  if(!Array.isArray(doc.picked)||!doc.picked.length)throw Error("Expected a run.json with saved candidates");
+  return doc.picked;
+ });
+ const rows=read(at===-1?inputs:inputs.slice(0,at)),prior=at===-1?[]:read(inputs.slice(at+1));
+ if(rows.length>144||prior.length>96)throw Error("Use up to 144 candidates and 96 earlier selections");
+ let dir=path.resolve(folder,"..");
+ while(!fs.existsSync(dir)&&dir!==path.dirname(dir))dir=path.dirname(dir);
+ requireEngine(dir);
+ const result=chooseLayouts(rows,prior,k);
+ const keys=result.picked.map(({sig,tone})=>({sig,tone}));
+ fs.mkdirSync(path.resolve(folder,".."),{recursive:true});fs.mkdirSync(folder);
+ fs.writeFileSync(path.join(folder,"run.json"),JSON.stringify(result,null,2),{flag:"wx"});
+ fs.writeFileSync(path.join(folder,"optical-signatures.json"),JSON.stringify(keys),{flag:"wx"});
+ console.log(JSON.stringify(result.selection));
+}
+
 function preflight(folder) {
  let tmp;
  try {
@@ -436,22 +711,23 @@ function requireEngine(folder) {
 if(out==="--preflight"){
  if(process.argv.length>4)throw Error("Use --preflight [existing working directory]");
  requireEngine(path.resolve(process.argv[3]||"."));
- console.log(JSON.stringify({ready:true,engine:"optical-gradients",version:"1.6.0",node:process.versions.node}));
+ console.log(JSON.stringify({ready:true,engine:"optical-gradients",version:"1.7.0",node:process.versions.node}));
  process.exit(0);
 }
+if(out==="--select"){selectSeries();process.exit(0)}
 if(["--render","--proof","--explain"].includes(out)){
  const item=ref(count);
  if(!item)throw Error("Use @path/run.json#N");
  const pal=parse(item.palette||"");
  if(pal.length!==10)throw Error("Use ten HEX values");
- const d=design(item.id),planes=optics(d,item.id);
+ const d=design(item.id),planes=recipePlanes(item,d);
  if(out==="--explain"){
-  const grid=raster(d,28,neutral);
+  const grid=item.shadows?render(planes,neutral,item.id,28,1,0):raster(d,28,neutral);
   let peak=0,dark=0,light=0;
   for(let k=0;k<grid.length;k+=3){const g=grid[k];peak+=g>174;dark+=g<63;light+=g>123}
   const roles=pal.map(c=>{const [L,a,b]=lab(c);return {hex:asHex([c]),L,C:Math.hypot(a,b),h:(Math.atan2(b,a)*180/Math.PI+360)%360}});
   console.log(JSON.stringify({id:item.id,fields:d.fields,planes:d.layers.length,rays:planes.length-d.layers.length,
-   peak,dark,light,similar:item.similar,sym:item.sym,roles}));
+   peak,dark,light,shadows:item.shadows||[],similar:item.similar,sym:item.sym,roles}));
   process.exit(0);
  }
  const opts=process.argv.slice(5),gray=opts.includes("--gray");
@@ -584,7 +860,7 @@ function balanceSelection(){
    throw Error("Use unrestricted automatic palettes with a saved shape signature");
   const p=parse(row.palette||"");
   if(p.length!==10)throw Error("Use ten HEX values");
-  const planes=optics(design(row.id),row.id),key=pack(p);
+  const planes=recipePlanes(row),key=pack(p);
   banned.push(key);
   return {row,p,key,planes,tone:proofTone(planes,p,48),recolored:false};
  });
@@ -616,8 +892,9 @@ for(let i=0;i<8000&&picked.length<n;i++){
  const axis=Math.round(d.fields[0].t*180/Math.PI)%180;
  if(!fixed&&i<600&&picked.length<5&&picked.some(h=>Math.abs(axis-h.axis)<19||Math.abs(axis-h.axis)>161))continue;
  const locked=manual||(mode[1]==="same"&&series.length);
- const p=palette(seed+"/"+picked.length,locked?null:optics(d,id),levels);
+ const p=palette(seed+"/"+picked.length,locked?null:recipePlanes(fixed||{id},d),levels);
  const row={id,axis,...test,palette:asHex(p),tone:pack(p).toString("base64"),colorMode:mode?colors:"locked"};
+ if(fixed?.shadows)row.shadows=fixed.shadows;
  if(mode?.[1]==="auto"&&series.length>1){
   const gap=series.at(-1).gap;
   row.colorGap=+gap.toFixed(4); row.reviewColor=gap<reviewGap;
@@ -627,7 +904,7 @@ for(let i=0;i<8000&&picked.length<n;i++){
 if(picked.length!==n)throw Error("Use a smaller batch or new seed");
 fs.mkdirSync(parent,{recursive:true});fs.mkdirSync(out);
 const write=(name,x)=>fs.writeFileSync(path.join(out,name),Buffer.isBuffer(x)?x:JSON.stringify(x),{flag:"wx"});
-picked.forEach((p,i)=>write("map-"+(i+1)+".png",png(raster(design(p.id),400,parse(p.palette)),400)));
+picked.forEach((p,i)=>write("map-"+(i+1)+".png",png(p.shadows?render(recipePlanes(p),parse(p.palette),p.id,400,1,0):raster(design(p.id),400,parse(p.palette)),400)));
 const keys=picked.map(({sig,tone})=>({sig,tone}));
 write("run.json",{seed,picked});
 write("history.json",past.concat(keys));

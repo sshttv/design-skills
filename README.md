@@ -1,6 +1,6 @@
 # Design Skills
 
-[Download Optical Gradients 1.6.0](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.6.0/downloads/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
+[Download Optical Gradients 1.7.0](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.7.0/downloads/optical-gradients.zip) · [Releases](https://github.com/sshttv/design-skills/releases)
 
 ## Optical Gradients
 
@@ -8,7 +8,7 @@ Each background is a **4096 × 4096 sRGB PNG** with no text or borders. The scri
 
 ![Three independent compositions in deep green, blue and amber](examples/optical-gradients/series.jpg)
 
-[4K samples](#4k-samples) · [Geometry](#geometry) · [Color](#color) · [Reproduce this image](#reproduce-this-image)
+[4K samples](#4k-samples) · [Geometry](#geometry) · [Series selection](#series-selection) · [Color](#color) · [Reproduce this image](#reproduce-this-image)
 
 ## Try it
 
@@ -22,7 +22,7 @@ For a series, you get a numbered preview with its own download link, a ZIP conta
 
 ### Claude and ChatGPT
 
-[Download the skill ZIP](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.6.0/downloads/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if your workspace supports skill uploads, open **Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
+[Download the skill ZIP](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.7.0/downloads/optical-gradients.zip). In Claude, use **Plugins → Add → Upload plugin** or **Customize → Skills → Upload a skill**. In ChatGPT, if your workspace supports skill uploads, open **Skills → Add → Upload from your computer**. Select the skill ZIP and check that the skill is enabled. GitHub’s full source archive has a different layout.
 
 ### Codex
 
@@ -60,9 +60,9 @@ For a manual ZIP installation, get the skill ZIP from the latest release and rep
 
 ## 4K samples
 
-[![Light falling diagonally across a blue field](examples/optical-gradients/arc-12.jpg)](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.6.0/examples/optical-gradients/arc-12-4k.jpg)
+[![Light falling diagonally across a blue field](examples/optical-gradients/arc-12.jpg)](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.7.0/examples/optical-gradients/arc-12-4k.jpg)
 
-[4096 × 4096 PNG without grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.6.0/examples/optical-gradients/arc-12-smooth.png) · [4096 × 4096 JPEG with grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.6.0/examples/optical-gradients/arc-12-4k.jpg)
+[4096 × 4096 PNG without grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.7.0/examples/optical-gradients/arc-12-smooth.png) · [4096 × 4096 JPEG with grain](https://github.com/sshttv/design-skills/raw/refs/tags/optical-gradients-v1.7.0/examples/optical-gradients/arc-12-4k.jpg)
 
 The default output is a PNG with grain. [Run the example](#reproduce-this-image) for the lossless original. This page uses a JPEG for viewing.
 
@@ -103,6 +103,18 @@ Each 4 × 4 block becomes one average in a 7 × 7 grid. The generator centers an
 
 </details>
 
+### Series selection
+
+Version 1.7 chooses the compositions together. For four images from 24 drafts, the selector can compare all **10,626 possible groups**. Two pictures with different colors can still have the same structure. The selector sees each draft as an 84 × 84 exposure in the same neutral palette, with grain off.
+
+1. **Light and shadow.** The engine compares the exposure with a second pass that lifts only broad shadow masks. If a mask hides too much light, the engine tries four local adjustments. It keeps the rays fixed and checks that the image retains deep shadows, contrast and glints. A naturally dark background can stay dark.
+2. **Shape and direction.** The 7 × 7 grid captures the large shapes, including rotated or reflected matches. On a 28 × 28 grid, each visible edge contributes to two adjacent bins in a 12-bin direction histogram, weighted by edge strength. Two histograms overlap by `sum(min(a[i], b[i]))`. A value of 1 means their direction profiles match.
+3. **Group choice.** The score considers the closest pair, the average similarity across pairs, the position of the light and the detail visible inside the light and midtones. It penalizes empty shapes and repetitive streaks. A lower score wins. For large searches, `exact: false` indicates an approximate result. Palette differences are reported only after selection.
+
+For example, selecting four from the 24 drafts in the geometry test picks drafts 3, 10, 12 and 15. On draft 3 the estimated fraction of light blocked by broad shadows falls from 0.498 to 0.308. Moving every palette forward by seven places leaves the selections and mask adjustments unchanged.
+
+Keep the selected `run.json`, including any `shadows` entries. To extend a series, pass the earlier selections after `--against`. For example, after the commands below, run `node scripts/map.cjs --select next 4 batch/run.json --against layouts/run.json`. Keep fixed compositions and approved recipes out of the selection step.
+
 ## Color
 
 ![The ten swatches in generator order](examples/optical-gradients/palette.png)
@@ -135,12 +147,14 @@ For each band, let `d` be the difference between the two mean (a, b) vectors. Th
 
 For a set of automatic colors, the generator aims for a gap of 0.065. The final PNG check flags gaps below 0.055 or a legacy tone gap below 0.035 for visual review. These are working thresholds for this style. Large sets and narrow hue ranges can still yield close pairs.
 
-To check just the selected works, run the following from the unpacked skill directory. Use the real indices of the compositions you chose.
+To make a new series, run these commands in a writable, unpacked skill directory. Review the selected layouts in grayscale before balancing their colors.
 
 ```sh
 node scripts/map.cjs --preflight .
-node scripts/map.cjs batch 12
-node scripts/map.cjs --balance selected "@batch/run.json#4" "@batch/run.json#2" "@batch/run.json#9" "@batch/run.json#6"
+node scripts/map.cjs batch 24
+node scripts/map.cjs --select layouts 4 batch/run.json
+node scripts/map.cjs --proof "@layouts/run.json#1" first-layout.png --gray
+node scripts/map.cjs --balance selected "@layouts/run.json#1" "@layouts/run.json#2" "@layouts/run.json#3" "@layouts/run.json#4"
 node scripts/map.cjs --proof "@selected/run.json#1" first.png
 ```
 
@@ -164,8 +178,8 @@ node scripts/map.cjs --render "@../../../../examples/optical-gradients/run.json#
 node scripts/map.cjs --check final-07.png
 ```
 
-The 400 × 400 maps are only for selection. The renderer reads the layout ID and ten colors from `run.json` and computes all 16,777,216 pixels directly. For a new series, run `node scripts/map.cjs study 12` with a fresh output directory.
+The 400 × 400 maps are only for selection. The renderer reads the layout ID, any shadow adjustments and ten colors from `run.json` and computes all 16,777,216 pixels directly. For a new series, follow the [selection and color example](#color-across-a-series).
 
-Run `node tests/palettes.cjs` for palette selection and lock checks. Run `node tests/smoke.cjs` from the repository root to test the install. The test removes the temporary draft images before checking that the renderer still produces the full PNG.
+Run `node tests/geometry.cjs` to check composition selection, palette independence, shadow replay and exclusion of earlier picks. Run `node tests/palettes.cjs` for palette selection and lock checks. Run `node tests/smoke.cjs` from the repository root to test the install. The test removes the temporary draft images before checking that the renderer still produces the full PNG.
 
 [Skill instructions](plugins/optical-gradients/skills/optical-gradients/SKILL.md) · [Generator source](plugins/optical-gradients/skills/optical-gradients/scripts/map.cjs) · [Earlier studies](examples/optical-gradients.jpg)
