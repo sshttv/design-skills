@@ -1,4 +1,5 @@
 const fs=require("node:fs"), z=require("node:zlib"), path=require("node:path");
+const rendererInfo={engine:"optical-gradients",version:"1.7.1"};
 const args=process.argv.slice(2), balance=args[0]==="--balance";
 const refs=balance?args.slice(2):[];
 if(balance&&(refs.length<2||refs.length>24))throw Error("Use --balance OUT @run.json#N @run.json#M ... (2 to 24 selections)");
@@ -677,7 +678,7 @@ function selectSeries(){
  const result=chooseLayouts(rows,prior,k);
  const keys=result.picked.map(({sig,tone})=>({sig,tone}));
  fs.mkdirSync(path.resolve(folder,".."),{recursive:true});fs.mkdirSync(folder);
- fs.writeFileSync(path.join(folder,"run.json"),JSON.stringify(result,null,2),{flag:"wx"});
+ fs.writeFileSync(path.join(folder,"run.json"),JSON.stringify({...rendererInfo,...result},null,2),{flag:"wx"});
  fs.writeFileSync(path.join(folder,"optical-signatures.json"),JSON.stringify(keys),{flag:"wx"});
  console.log(JSON.stringify(result.selection));
 }
@@ -711,7 +712,7 @@ function requireEngine(folder) {
 if(out==="--preflight"){
  if(process.argv.length>4)throw Error("Use --preflight [existing working directory]");
  requireEngine(path.resolve(process.argv[3]||"."));
- console.log(JSON.stringify({ready:true,engine:"optical-gradients",version:"1.7.0",node:process.versions.node}));
+ console.log(JSON.stringify({ready:true,...rendererInfo,node:process.versions.node}));
  process.exit(0);
 }
 if(out==="--select"){selectSeries();process.exit(0)}
@@ -906,7 +907,7 @@ fs.mkdirSync(parent,{recursive:true});fs.mkdirSync(out);
 const write=(name,x)=>fs.writeFileSync(path.join(out,name),Buffer.isBuffer(x)?x:JSON.stringify(x),{flag:"wx"});
 picked.forEach((p,i)=>write("map-"+(i+1)+".png",png(p.shadows?render(recipePlanes(p),parse(p.palette),p.id,400,1,0):raster(design(p.id),400,parse(p.palette)),400)));
 const keys=picked.map(({sig,tone})=>({sig,tone}));
-write("run.json",{seed,picked});
+write("run.json",{...rendererInfo,seed,picked});
 write("history.json",past.concat(keys));
 write("optical-signatures.json",keys);
 console.log(JSON.stringify({seed,history:past.length,picked}));

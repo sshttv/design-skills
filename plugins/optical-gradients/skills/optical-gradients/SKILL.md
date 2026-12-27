@@ -2,10 +2,10 @@
 name: optical-gradients
 description: "Render original, text-free 4096 × 4096 PNGs only when the current request explicitly asks for the Optical Gradients style, optical-gradients, or a direct translation of the style name. Skip generic gradients, CSS, UI and photo edits."
 metadata:
-  version: "1.7.0"
+  version: "1.7.1"
 ---
 
-# Optical Gradients 1.7.0
+# Optical Gradients 1.7.1
 
 ## When to use this skill
 
@@ -15,7 +15,7 @@ A quotation, a negation, a comparison or a discussion about installing or mainta
 
 ## Check the renderer before generating
 
-Use only this release's bundled `scripts/map.cjs` for every new draft, proof and final. Before choosing compositions or colors, run `node "/absolute/path/to/scripts/map.cjs" --preflight .` in the writable working directory, substituting the actual path. Continue only after a real exit code of 0 and JSON with `"ready":true`, `"engine":"optical-gradients"` and `"version":"1.7.0"`. Never infer success from the presence of the skill, a Node version or an earlier chat. Skip this step for discussion or delivery of existing files.
+Use only this release's bundled `scripts/map.cjs` for every new draft, proof and final. Before choosing compositions or colors, run `node "/absolute/path/to/scripts/map.cjs" --preflight .` in the writable working directory, substituting the actual path. Continue only after a real exit code of 0 and JSON with `"ready":true`, `"engine":"optical-gradients"` and `"version":"1.7.1"`. Never infer success from the presence of the skill, a Node version or an earlier chat. Skip this step for discussion or delivery of existing files.
 
 **Stop if the command is unavailable, fails or returns a different result.** This also applies if the renderer fails later. Never substitute a custom script, WebGL, Canvas, SVG, Python, an image model or a hand-drawn approximation. Never present drafts as finals. State the observed blocker, which finals are missing, and one way to retry with the same renderer. For example, use a regular chat with code execution or run `node scripts/map.cjs --preflight .` from a writable unpacked skill folder with Node.js 22+. Retry only after fixing the cause. A different renderer requires a separate explicit request and its output must be labeled as a separate experiment.
 
@@ -54,6 +54,8 @@ Deliver one full-bleed 4096 × 4096 px PNG by default (4K, square, sRGB). Render
 - Reject symmetric hourglasses, a lone stroke in empty space, repeated brush spacing, mechanical starbursts, smoky curls, neon threads, sharp ribbons, blown-out whites and recognizable objects. Correct the underlying cause before rendering again.
 
 ## Drafts and history
+
+Each new `run.json` records the `engine` and `version` that wrote it. For a new selection, these identify the selector that saved the selection. Older recipes still work without these fields. If they are missing, leave the original version unknown.
 
 Use the bundled `scripts/map.cjs` with Node.js 22 or newer. No external packages, image model or API keys are required. Replace `map.cjs` in each command below with the quoted absolute path to the script. Keep output outside the installed skill. Work in a stable parent folder such as `work/optical-gradients` with a fresh subdirectory per run. Substitute unused names.
 
