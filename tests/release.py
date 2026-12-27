@@ -60,16 +60,33 @@ class ReleaseTests(unittest.TestCase):
     def test_package(self):
         with tempfile.TemporaryDirectory() as d:
             target = Path(d)
-            for file in (*release.MANIFESTS, release.README,release.DOC,release.JS):
+            for file in (*release.MANIFESTS, *release.READMES, release.DOC, release.JS):
                 (target/file).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(release.ROOT/file,target/file)
             (target/release.ARCHIVE).parent.mkdir()
             (target/release.DOC).write_text(self.guide)
             (target/release.JS).write_text(self.code)
             (target/release.SKILL/'private.txt').write_text('Do not distribute.')
+            catalog, guide = [target / p for p in release.READMES]
+            unrelated = f"[Other](https://github.com/sshttv/design-skills/raw/refs/tags/other-v{self.old}/downloads/other.zip)"
+            catalog.write_text(catalog.read_text() + "\n" + unrelated + "\n")
+            original = guide.read_text()
+            history = original.split("## Changelog\n", 1)[1]
+            guide.write_text(original.replace("Download Optical Gradients", "Broken link"))
+            with self.assertRaisesRegex(ValueError, "pinned download"):
+                release.assemble(target, self.next)
+            self.assertIn(f"Download Optical Gradients {self.old}]", catalog.read_text())
+            guide.write_text(original)
             digest = release.assemble(target,self.next)
             self.assertEqual(release.assemble(target,self.next),digest)
-            self.assertIn('optical-gradients-v'+self.next+'/downloads/',(target/release.README).read_text())
+            for page in (guide, catalog):
+                text = page.read_text()
+                self.assertIn(f"Download Optical Gradients {self.next}]", text)
+                self.assertIn(f"optical-gradients-v{self.next}/downloads/optical-gradients.zip", text)
+                self.assertNotIn(f"/raw/refs/tags/optical-gradients-v{self.old}/", text)
+            self.assertIn(f"optical-gradients-v{self.next}/examples/", guide.read_text())
+            self.assertEqual(guide.read_text().split("## Changelog\n", 1)[1], history)
+            self.assertIn(unrelated, catalog.read_text())
             for p in release.MANIFESTS:
                 self.assertEqual(json.loads((target/p).read_text())['version'],self.next)
             with release.ZipFile(target/release.ARCHIVE) as z:

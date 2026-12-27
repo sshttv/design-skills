@@ -18,6 +18,8 @@ JS = SKILL / "scripts/map.cjs"
 MANIFESTS = tuple(BASE / f".{client}-plugin/plugin.json" for client in ("claude", "codex"))
 ARCHIVE = Path("downloads") / (NAME + ".zip")
 README = Path("README.md")
+GUIDE = BASE / "README.md"
+READMES = (README, GUIDE)
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = r"(?:0|[1-9][0-9]{0,5})"
 SV = rf"{VERSION}\.{VERSION}\.{VERSION}"
@@ -86,15 +88,23 @@ def assemble(root, version):
     previous = old[0]["version"]
     require(all(o["version"] == previous and o["name"] == NAME for o in old), "Manifests disagree")
     require(numbers(version) >= numbers(previous), "Refusing a downgrade")
-    readme = (root / README).read_text()
-    expected = f"{NAME}-v{previous}/downloads/{NAME}.zip"
-    require(expected in readme, "Missing pinned download link")
-    updated = readme.replace(f"{NAME}-v{previous}/",f"{NAME}-v{version}/").replace(
-        f"Download Optical Gradients {previous}]", f"Download Optical Gradients {version}]")
+    # Validate both pages before writing either. Only this skill's current
+    # download and samples move forward. Historical tags stay pinned.
+    updated = {}
+    prefix = f"https://github.com/sshttv/design-skills/raw/refs/tags/{NAME}-v"
+    before, after = f"{prefix}{previous}/", f"{prefix}{version}/"
+    for page in READMES:
+        text = (root / page).read_text()
+        link = f"[Download Optical Gradients {previous}]({before}{ARCHIVE})"
+        require(text.count(link) == 1, f"Missing or ambiguous pinned download in {page}")
+        updated[page] = text.replace(
+            link, f"[Download Optical Gradients {version}]({after}{ARCHIVE})"
+        ).replace(f"]({before}", f"]({after}")
     for file, obj in zip(MANIFESTS, old):
         obj["version"] = version
         (root / file).write_text(json.dumps(obj, indent=2, ensure_ascii=False)+"\n")
-    (root / README).write_text(updated)
+    for page, text in updated.items():
+        (root / page).write_text(text)
     package = root / ARCHIVE
     items = {f"{NAME}/SKILL.md": guide, f"{NAME}/scripts/map.cjs": script}
     with ZipFile(package, "w") as z:

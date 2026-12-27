@@ -56,12 +56,12 @@ def main():
     tag=r.NAME+"-v"+version
     run("git","config","user.name","github-actions[bot]")
     run("git","config","user.email","41898282+github-actions[bot]@users.noreply.github.com")
-    run("git","add","--",str(r.ARCHIVE),str(r.README),*map(str,r.MANIFESTS))
+    run("git","add","--",str(r.ARCHIVE),*map(str,r.READMES),*map(str,r.MANIFESTS))
     run("git","commit","-m","Release Optical Gradients "+version)
     run("git","tag",tag)
     run("git","push","--atomic","origin","HEAD:refs/heads/main","refs/tags/"+tag)
     url="https://github.com/sshttv/design-skills/raw/refs/tags/"+tag+"/"+str(r.ARCHIVE)
-    notes=f"[Download Optical Gradients {version}]({url})\n\n[Installation and usage](https://github.com/sshttv/design-skills/tree/{tag})\n\nSHA-256 `{digest}`"
+    notes=f"[Download Optical Gradients {version}]({url})\n\n[Installation and usage](https://github.com/sshttv/design-skills/blob/{tag}/{r.GUIDE})\n\nSHA-256 `{digest}`"
     run("gh","release","create",tag,str(r.ARCHIVE),"--verify-tag","--title","Optical Gradients "+version,"--notes",notes)
 
 
